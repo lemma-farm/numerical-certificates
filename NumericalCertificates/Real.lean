@@ -30,8 +30,10 @@ def Expr.eval {V : Kind → Type} (env : ∀ {k}, V k → Scalar k) :
   | .div x y => x.eval env / y.eval env
   | .mod x y => x.eval env % y.eval env
   | .delta x => if x.eval env = 0 then 1 else 0
-  | .powNat x n => x.eval env ^ n
+  | .powNat x (.literal n) => x.eval env ^ n
+  | .powNat x (.ofInt n) => x.eval env ^ (n.eval env).toNat
   | .toReal x => (x.eval env : ℤ)
+  | .toComplex x => ((x.eval env : ℝ) : ℂ)
   | .pair x y => ⟨x.eval env, y.eval env⟩
   | .re x => (x.eval env).re
   | .im x => (x.eval env).im

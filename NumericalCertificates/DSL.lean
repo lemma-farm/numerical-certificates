@@ -9,11 +9,12 @@ instance : Mul (Expr V k) := ⟨.mul⟩
 instance : Div (Expr V k) := ⟨.div⟩
 instance : Neg (Expr V k) := ⟨.neg⟩
 instance : Mod (Expr V .int) := ⟨.mod⟩
-instance : HPow (Expr V k) Nat (Expr V k) := ⟨.powNat⟩
+instance : HPow (Expr V k) Nat (Expr V k) := ⟨fun x n => .powNat x (.literal n)⟩
+instance : HPow (Expr V k) (NatExpr (Expr V .int)) (Expr V k) := ⟨.powNat⟩
 instance (n : Nat) : OfNat (Expr V .int) n := ⟨.integer n⟩
 instance (n : Nat) : OfNat (Expr V .real) n := ⟨.toReal (.integer n)⟩
 instance (n : Nat) : OfNat (Expr V .complex) n :=
-  ⟨.pair (.toReal (.integer n)) (.toReal (.integer 0))⟩
+  ⟨.toComplex (.toReal (.integer n))⟩
 
 open Lean in
 private def slotAt (n : Nat) : MacroM (TSyntax `term) := do
@@ -43,29 +44,51 @@ private def withVars {o : TensorTy} {ts : List TensorTy} (src : Tuple (Slot Γ) 
 declare_syntax_cat tensorSource
 syntax ident "[" ident,* "]" "as" ident : tensorSource
 
+/-- Embed an integer expression in a specified scalar sort, emitting explicit casts. -/
+def Expr.fromInteger {V : Kind → Type} (x : Expr V .int) : (k : Kind) → Expr V k
+  | .int => x
+  | .real => .toReal x
+  | .complex => .toComplex (.toReal x)
+
+/-- Kronecker delta of two indices, valued in the summand's scalar sort. -/
+def kronecker {V : Kind → Type} {k : Kind} (i j : Expr V .int) : Expr V k :=
+  (Expr.delta (i - j)).fromInteger k
+
+private def restrictIndex (body : Expr V k) (i j : Expr V .int) : Expr V k :=
+  body * kronecker i j
+
 open Lean in
 macro "∑ᵀ" "(" os:ident,* ")" "over" "[" bs:tensorSource,* "]" "=>" body:term : term => do
-  let mut e := body
-  let mut binders := os.getElems
-  for b in bs.getElems do
+  let mut coords : Array (TSyntax `ident × TSyntax `term) := #[]
+  let mut entries : Array (TSyntax `ident × TSyntax `term) := #[]
+  let mut refs ← `(Tuple.nil)
+  for (i, a) in os.getElems.zipIdx do
+    let n := Syntax.mkNumLit (toString a)
+    coords := coords.push (i, ← `(outVar ⟨$n, by dsimp <;> decide⟩))
+  for (b, h) in bs.getElems.zipIdx do
     let `(tensorSource| $_:ident [$is:ident,*] as $v:ident) := b
       | Macro.throwErrorAt b "expected a tensor source"
-    binders := (binders ++ is.getElems).push v
-  if (binders.map (·.getId)).toList.eraseDups.length != binders.size then
-    Macro.throwError "duplicate scalar binder in tensor sum"
-  let mut refs ← `(Tuple.nil)
-  for (b, h) in bs.getElems.zipIdx.reverse do
-    let `(tensorSource| $src:ident [$is:ident,*] as $v:ident) := b
+    let pos ← slotAt h
+    entries := entries.push (v, ← `(entryVar $pos))
+    for (i, a) in is.getElems.zipIdx do
+      let n := Syntax.mkNumLit (toString a)
+      coords := coords.push (i, ← `(axisVar $pos ⟨$n, by dsimp <;> decide⟩))
+  for b in bs.getElems.reverse do
+    let `(tensorSource| $src:ident [$_:ident,*] as $_:ident) := b
       | Macro.throwErrorAt b "expected a tensor source"
     refs ← `(Tuple.cons $src $refs)
-    let pos ← slotAt h
-    e ← `(let $v := entryVar $pos; $e)
-    for (i, a) in is.getElems.zipIdx.reverse do
-      let n := Syntax.mkNumLit (toString a)
-      e ← `(let $i := axisVar $pos ⟨$n, by dsimp <;> decide⟩; $e)
-  for (i, a) in os.getElems.zipIdx.reverse do
-    let n := Syntax.mkNumLit (toString a)
-    e ← `(let $i := outVar ⟨$n, by dsimp <;> decide⟩; $e)
+  let mut e := body
+  let mut bindings := #[]
+  for (i, x) in coords do
+    if bindings.any (fun (p : TSyntax `ident × TSyntax `term) => p.1.getId == i.getId) then
+      e ← `(restrictIndex $e $i $x)
+    else
+      bindings := bindings.push (i,x)
+  for (v,x) in entries do
+    if bindings.any (fun p => p.1.getId == v.getId) then
+      Macro.throwErrorAt v "coefficient names must be distinct from other binders"
+    bindings := bindings.push (v,x)
+  for (n,x) in bindings.reverse do e ← `(let $n := $x; $e)
   `(withVars $refs (fun outVar axisVar entryVar => $e))
 
 private def withBound (s : Step Γ t) (f : Slot (t :: Γ) t → TensorMap (t :: Γ) ts) :

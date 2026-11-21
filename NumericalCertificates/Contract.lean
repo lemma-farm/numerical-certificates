@@ -27,6 +27,12 @@ inductive Variable (outShape : Shape) (inputs : List TensorTy) : Kind → Type w
   | inputAxis : Slot inputs t → Fin t.shape.length → Variable outShape inputs .int
   | entry : Slot inputs t → Variable outShape inputs t.kind
 
+/-- A natural-valued exponent is a literal or a computed integer converted with
+`Int.toNat`. Keeping this sort separate preserves the three tensor scalar sorts. -/
+inductive NatExpr (integerExpr : Type) where
+  | literal : Nat → NatExpr integerExpr
+  | ofInt : integerExpr → NatExpr integerExpr
+
 /-- Finite first-order scalar syntax. Even the summand is data. -/
 inductive Expr (V : Kind → Type) : Kind → Type where
   | var : V k → Expr V k
@@ -39,8 +45,9 @@ inductive Expr (V : Kind → Type) : Kind → Type where
   | div : Expr V k → Expr V k → Expr V k
   | mod : Expr V .int → Expr V .int → Expr V .int
   | delta : Expr V .int → Expr V .int
-  | powNat : Expr V k → Nat → Expr V k
+  | powNat : Expr V k → NatExpr (Expr V .int) → Expr V k
   | toReal : Expr V .int → Expr V .real
+  | toComplex : Expr V .real → Expr V .complex
   | pair : Expr V .real → Expr V .real → Expr V .complex
   | re : Expr V .complex → Expr V .real
   | im : Expr V .complex → Expr V .real

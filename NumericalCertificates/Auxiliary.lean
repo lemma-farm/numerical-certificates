@@ -7,6 +7,7 @@ open Expr
 abbrev matrix (m n : Nat) : TensorTy := ⟨.real, [m, n]⟩
 abbrev vector (k : Kind) (n : Nat) : TensorTy := ⟨k, [n]⟩
 
+@[deprecated kronecker (since := "2026-11-21")]
 def mask (i j : Expr V .int) : Expr V .real := toReal (delta (i - j))
 
 def cis (x : Expr V .real) : Expr V .complex := pair (cos x) (sin x)
@@ -15,16 +16,16 @@ def matmul (m k n : Nat) :
     TensorMap [matrix m k, matrix k n] [matrix m n] :=
   tensorMap [A, B] =>
     letTensor C : matrix m n :=
-      ∑ᵀ (u,v) over [A[i,j] as a, B[h,l] as b] =>
-        a * b * mask u i * mask v l * mask j h;
+      ∑ᵀ (u,v) over [A[u,j] as a, B[j,v] as b] =>
+        a * b;
     yieldTensors [C]
 
 def sparseToDense (m n nnz : Nat) :
     TensorMap [vector .int nnz, vector .int nnz, vector .real nnz] [matrix m n] :=
   tensorMap [rows, cols, vals] =>
     letTensor dense : matrix m n :=
-      ∑ᵀ (i,j) over [rows[p] as row, cols[q] as col, vals[h] as a] =>
-        a * mask row i * mask col j * mask p q * mask q h;
+      ∑ᵀ (i,j) over [rows[p] as row, cols[p] as col, vals[p] as a] =>
+        a * kronecker row i * kronecker col j;
     yieldTensors [dense]
 
 
@@ -60,11 +61,11 @@ theorem matmul_apply (A : Tensor (matrix m k)) (B : Tensor (matrix k n))
     ((matmul m k n).eval (.cons A (.cons B .nil))).get .here (pairCoord u v) =
       ∑ j : Fin k, A (pairCoord u j) * B (pairCoord j v) := by
   change (∑ a : Coord [m,k], ∑ b : Coord [k,n],
-    A a * B b * weight u (a ⟨0, by dsimp; decide⟩) * weight v (b ⟨1, by dsimp; decide⟩) *
-    weight (a ⟨1, by dsimp; decide⟩) (b ⟨0, by dsimp; decide⟩)) = _
+    A a * B b * weight u (a ⟨0, by dsimp; decide⟩) *
+    weight (a ⟨1, by dsimp; decide⟩) (b ⟨0, by dsimp; decide⟩) * weight v (b ⟨1, by dsimp; decide⟩)) = _
   simp_rw [sumMatrix]
   change (∑ i : Fin m, ∑ j : Fin k, ∑ h : Fin k, ∑ l : Fin n,
-    A (pairCoord i j) * B (pairCoord h l) * weight u i * weight v l * weight j h) = _
+    A (pairCoord i j) * B (pairCoord h l) * weight u i * weight j h * weight v l) = _
   simp [weight_eq, mul_ite, Finset.sum_ite_irrel]
 
 def vecCoord {n : Nat} (x : Fin n) : Coord [n] := Fin.cases x (fun i => Fin.elim0 i)
@@ -94,11 +95,11 @@ theorem sparseToDense_apply (rows cols : Tensor (vector .int nnz))
   change (∑ p : Coord [nnz], ∑ q : Coord [nnz], ∑ h : Coord [nnz],
     vals h * intWeight (rows p) i.val * intWeight (cols q) j.val *
       weight (p ⟨0, Nat.zero_lt_succ 0⟩) (q ⟨0, Nat.zero_lt_succ 0⟩) *
-      weight (q ⟨0, Nat.zero_lt_succ 0⟩) (h ⟨0, Nat.zero_lt_succ 0⟩)) = _
+      weight (p ⟨0, Nat.zero_lt_succ 0⟩) (h ⟨0, Nat.zero_lt_succ 0⟩)) = _
   simp_rw [sumVector]
   change (∑ p : Fin nnz, ∑ q : Fin nnz, ∑ h : Fin nnz,
     vals (vecCoord h) * intWeight (rows (vecCoord p)) i.val *
-      intWeight (cols (vecCoord q)) j.val * weight p q * weight q h) = _
+      intWeight (cols (vecCoord q)) j.val * weight p q * weight p h) = _
   simp [weight_eq, intWeight_eq, mul_ite]
   apply Finset.sum_congr rfl
   intro p _
@@ -111,6 +112,57 @@ def positiveWitness : Certificate ⟨.real, []⟩ [] where
 
 theorem positiveWitness_valid : positiveWitness.Valid :=
   ⟨fun _ => 1, fun _ _ => ⟨fun _ => zero_lt_one, trivial⟩⟩
+
+/-- One existential witness together with the input-uniform inclusion it certifies. -/
+abbrev Certificate.witness (c : Certificate P T) :=
+  {p : Tensor P // ∀ x : Tuple Tensor T, c.premise.Mem p x → c.conclusion.Mem p x}
+
+/-- Hide the signatures so that a list can contain unrelated certificates. -/
+structure PackedCertificate where
+  parameter : TensorTy
+  inputs : List TensorTy
+  claim : Certificate parameter inputs
+
+def Certificate.pack (c : Certificate P T) : PackedCertificate := ⟨P, T, c⟩
+
+structure CertificateBundle where
+  claims : List PackedCertificate
+
+abbrev CertificateBundle.witness (b : CertificateBundle) :=
+  Tuple (fun item => item.claim.witness) b.claims
+
+def CertificateBundle.ofList (cs : List PackedCertificate) : CertificateBundle := ⟨cs⟩
+
+def CertificateBundle.append (a b : CertificateBundle) : CertificateBundle :=
+  ⟨a.claims ++ b.claims⟩
+
+def Tuple.append {F : α → Type} : Tuple F left → Tuple F right → Tuple F (left ++ right)
+  | .nil, ys => ys
+  | .cons x xs, ys => .cons x (xs.append ys)
+
+def CertificateBundle.appendWitness {a b : CertificateBundle}
+    (u : a.witness) (v : b.witness) : (a.append b).witness := u.append v
+
+/-- Bundling preserves the individual existential and universal quantifiers. -/
+theorem CertificateBundle.nonempty_witness_iff (b : CertificateBundle) :
+    Nonempty b.witness ↔ ∀ c ∈ b.claims, c.claim.Valid := by
+  obtain ⟨cs⟩ := b
+  change Nonempty (Tuple (fun c : PackedCertificate => c.claim.witness) cs) ↔ _
+  induction cs with
+  | nil => exact ⟨(fun _ _ h => by cases h), fun _ => ⟨.nil⟩⟩
+  | cons c cs ih =>
+    constructor
+    · rintro ⟨bundle⟩ item hi
+      cases bundle with
+      | cons w ws =>
+        rcases List.mem_cons.mp hi with eq | hi
+        · subst item
+          exact ⟨w.val, w.property⟩
+        · exact ih.mp ⟨ws⟩ item hi
+    · intro h
+      obtain ⟨p, hp⟩ := h c (by simp)
+      obtain ⟨ws⟩ := ih.mpr (fun item hi => h item (List.mem_cons_of_mem _ hi))
+      exact ⟨.cons ⟨p, hp⟩ ws⟩
 
 /-- Semantic inclusion with a specified witness, useful for composition. -/
 def IncludedAt (p : Tensor P) (A B : Region P T) : Prop :=

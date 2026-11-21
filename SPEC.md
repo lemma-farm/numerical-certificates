@@ -8,10 +8,10 @@ The three scalar sorts are the integers, reals and complex numbers. A scalar exp
 
 | Sort | Operations | Interpretation |
 | --- | --- | --- |
-| All three | Negation, addition, subtraction, multiplication, division, natural powers | Ordinary arithmetic, with the division conventions below. The exponent of `powNat` is a static natural number and the zeroth power is one. |
+| All three | Negation, addition, subtraction, multiplication, division, natural powers | Ordinary arithmetic, with the division conventions below. The exponent may be a literal or a computed integer expression converted by `NatExpr.ofInt`. The conversion sends negative integers to zero. The zeroth power is one. |
 | Integer | Integer literals, remainder, δ | δ(0) = 1 and δ(n) = 0 for every other integer. |
 | Real | Integer embedding, π, sin, cos, exp, log, sqrt | Exact real functions with the domain conventions below. |
-| Complex | Pair of reals, real part, imaginary part | The pair (a,b) represents a + bi. The real embedding uses (a,0). |
+| Complex | Real embedding, pair of reals, real part, imaginary part | The pair (a,b) represents a + bi. The explicit casts are `Expr.toReal` (ℤ → ℝ) and `Expr.toComplex` (ℝ → ℂ). Their composition embeds an integer in ℂ. |
 
 Integer division and remainder are Euclidean. For b ≠ 0, a = b(a / b) + (a % b) and 0 ≤ a % b < |b|. At b = 0, a / 0 = 0 and a % 0 = a. In the real and complex sorts, x / 0 = 0. We use mathlib's total real functions, so sqrt(x) = 0 for x < 0, log(0) = 0, and log(x) = log(|x|) for x ≠ 0. A certificate using the ordinary positive-domain logarithm must ensure its arguments are positive on the domain of interest.
 
@@ -55,33 +55,37 @@ The same p must work for every x. A witness making the premise empty satisfies t
 
 ## Writing tensor maps
 
-This matrix multiplication is the Lean source from the auxiliary module. Here A has shape [m,k], B has shape [k,n], and `mask u i` embeds δ(u−i) into the reals.
+This matrix multiplication is the Lean source from the auxiliary module. Here A has shape [m,k], B has shape [k,n], and each repeated coordinate name imposes equality with its first occurrence.
 
 ```lean
 tensorMap [A, B] =>
   letTensor C : matrix m n :=
-    ∑ᵀ (u,v) over [A[i,j] as a, B[h,l] as b] =>
-      a * b * mask u i * mask v l * mask j h;
+    ∑ᵀ (u,v) over [A[u,j] as a, B[j,v] as b] =>
+      a * b;
   yieldTensors [C]
 ```
 
-At output (u,v), the only surviving terms have i = u, l = v and h = j. Thus C[u,v] = ∑ⱼ A[u,j] B[j,v], including the case k = 0. The theorem `matmul_apply` proves this identity for arbitrary dimensions and entries.
+At output (u,v), the surviving terms select row u of A, column v of B and a common inner index j. Thus C[u,v] = ∑ⱼ A[u,j] B[j,v], including the case k = 0. The theorem `matmul_apply` proves this identity for arbitrary dimensions and entries.
 
-For a sparse matrix, let rows and cols be integer vectors and vals a real vector, each of length nnz. Their positions p, q and h are independent sum indices. Their entries row and col are matrix coordinates.
+For a sparse matrix, let rows and cols be integer vectors and vals a real vector, each of length nnz. Repeating p identifies the three storage positions. Their entries row and col are matrix coordinates.
 
 ```lean
 tensorMap [rows, cols, vals] =>
   letTensor dense : matrix m n :=
-    ∑ᵀ (i,j) over [rows[p] as row, cols[q] as col, vals[h] as a] =>
-      a * mask row i * mask col j * mask p q * mask q h;
+    ∑ᵀ (i,j) over [rows[p] as row, cols[p] as col, vals[p] as a] =>
+      a * kronecker row i * kronecker col j;
   yieldTensors [dense]
 ```
 
-The last two masks force p = q = h. The coefficient at (i,j) is the sum of all values stored at that pair. Duplicate coordinates accumulate. An out-of-range coordinate matches no output position. The theorem `sparseToDense_apply` proves the entrywise formula for all shapes and sparse inputs.
+The explicit Kronecker factors match the stored row and column to the output. The coefficient at (i,j) is the sum of all values stored at that pair. Duplicate coordinates accumulate. An out-of-range coordinate matches no output position. The theorem `sparseToDense_apply` proves the entrywise formula for all shapes and sparse inputs.
 
 ## Composing inclusions
 
 At a fixed witness p, inclusions A(p) ⊆ B(p) and B(p) ⊆ C(p) compose. For union, if I₁(p) ⊆ O₁(p) and I₂(q) ⊆ O₂(q), then I₁(p) ∪ I₂(q) ⊆ O₁(p) ∪ O₂(q). The witnesses p and q may be chosen independently. Requiring p = q needs an additional common-witness hypothesis. The auxiliary union lemma states this at the level of interpreted sets. Encoding the pair as one witness tensor would additionally require specifying its representation.
+
+A paper with independent obligations can collect them with `CertificateBundle.ofList [c₁.pack, c₂.pack]`. A theorem taking `(w : MyBigCertificate.witness)` receives one parameter and its universal inclusion proof for each list entry. Different entries may have different input signatures. Bundles and their witnesses both support append.
+
+`Slot Γ t` records a particular occurrence of t in Γ. Two tensors of the same type can be selected independently. `Tuple.get` uses this typed position to recover a value of the requested type without a cast.
 
 ## Lean files and build
 
@@ -90,6 +94,6 @@ At a fixed witness p, inclusions A(p) ⊆ B(p) and B(p) ⊆ C(p) compose. For un
 | [Contract.lean](NumericalCertificates/Contract.lean) | Typed variables, scalar expressions, tensor steps and maps, regions and certificates |
 | [Real.lean](NumericalCertificates/Real.lean) | Exact interpretation in ℤ, ℝ and ℂ, entrywise positivity, and certificate validity in Prop |
 | [DSL.lean](NumericalCertificates/DSL.lean) | Named tensor bindings, coordinate and coefficient binders, arithmetic notation and ordered returns |
-| [Auxiliary.lean](NumericalCertificates/Auxiliary.lean) | Masks, cis, matrix and sparse examples, a proved example certificate, and inclusion lemmas |
+| [Auxiliary.lean](NumericalCertificates/Auxiliary.lean) | Kronecker factors, cis, matrix and sparse examples, a proved example certificate, and inclusion lemmas |
 
 Run `lake exe cache get Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic Mathlib.Analysis.SpecialFunctions.Log.Basic Mathlib.Data.Fintype.Pi` and then `lake build` from the repository root. The toolchain and manifest pin Lean and mathlib to 4.24.0.
