@@ -3119,7 +3119,7 @@ structure IsSplineClass (a b : ℕ) (odd : Bool) (S : Spline) : Prop where
   parity : ∀ i < cellCount S.mesh.tBreaks, ∀ o ≤ b, (Even o ↔ odd = true) →
     atSecond 0 (xDeriv o (S.piece i 0)) = 0
 
-def Spline.IsReal (S : Spline) : Prop := ∀ i j (μ : Fin 2 →₀ ℕ), (MvPolynomial.coeff μ (S.piece i j)).im = 0
+def Spline.IsReal (S : Spline) : Prop := ∀ i j (μ : Fin 2 →₀ ℕ), ((S.piece i j).coeff μ).im = 0
 
 def Spline.conj (S : Spline) : Spline :=
   ⟨S.mesh, fun i j => MvPolynomial.map (starRingEnd ℂ) (S.piece i j)⟩
@@ -4131,7 +4131,7 @@ def orthoFamily (w : ℝ → ℝ) (a b : ℝ) : ℕ → Polynomial ℝ
       ∑ i : Fin n, polyPair w a b (Polynomial.X ^ n) (orthoFamily w a b i) • orthoFamily w a b i
     (Real.sqrt (polyPair w a b q q))⁻¹ • q
 termination_by n => n
-decreasing_by all_goals simp_wf
+decreasing_by simp_wf
 
 def canonicalBases (K : CellBox) : CellBases where
   radialCoef := fun j i => (orthoFamily K.lineWeight K.r₁ K.r₂ j).coeff i
@@ -10364,14 +10364,14 @@ structure IsCompactTimeFieldData (tb : ℝ) (D : TimeFieldData) : Prop where
 def orbitClosure (S : Finset FieldKey) : Finset FieldKey :=
   S ∪ S.image FieldKey.negKey ∪ S.image FieldKey.flipKey ∪ S.image (fun κ => κ.flipKey.negKey)
 
-def closureAmp (S : Finset FieldKey) (given : FieldKey → KeyAmp) (κ : FieldKey) : KeyAmp :=
-  if κ ∈ S then given κ
-  else if κ.negKey ∈ S then (given κ.negKey).conj
-  else if κ.flipKey ∈ S then (given κ.flipKey).reflect
-  else (given κ.flipKey.negKey).conj.reflect
+def closureAmp (S : Finset FieldKey) («given» : FieldKey → KeyAmp) (κ : FieldKey) : KeyAmp :=
+  if κ ∈ S then «given» κ
+  else if κ.negKey ∈ S then («given» κ.negKey).conj
+  else if κ.flipKey ∈ S then («given» κ.flipKey).reflect
+  else («given» κ.flipKey.negKey).conj.reflect
 
-def closureData (S : Finset FieldKey) (given : FieldKey → KeyAmp) : TimeFieldData :=
-  ⟨orbitClosure S, closureAmp S given⟩
+def closureData (S : Finset FieldKey) («given» : FieldKey → KeyAmp) : TimeFieldData :=
+  ⟨orbitClosure S, closureAmp S «given»⟩
 
 end GivenShape
 

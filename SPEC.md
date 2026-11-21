@@ -96,4 +96,4 @@ A paper with independent obligations can collect them with `CertificateBundle.of
 | [DSL.lean](NumericalCertificates/DSL.lean) | Named tensor bindings, coordinate and coefficient binders, arithmetic notation and ordered returns |
 | [Auxiliary.lean](NumericalCertificates/Auxiliary.lean) | Kronecker factors, cis, matrix and sparse examples, a proved example certificate, and inclusion lemmas |
 
-Run `lake exe cache get Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic Mathlib.Analysis.SpecialFunctions.Log.Basic Mathlib.Data.Fintype.Pi` and then `lake build` from the repository root. The toolchain and manifest pin Lean and mathlib to 4.24.0.
+Run `lake exe cache get Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic Mathlib.Analysis.SpecialFunctions.Log.Basic Mathlib.Data.Fintype.Pi` and then `lake build` from the repository root. The toolchain and manifest pin Lean and mathlib to 4.36.0.

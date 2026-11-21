@@ -77,7 +77,7 @@ The approximate period and orders of magnitude have no certified tolerance in th
 
 ## Build
 
-From this folder, run `lake exe cache get` and `lake build`. This is a separate Lake package so the statements use the authors’ Lean v4.33.1 and pinned mathlib revision. The root package uses Lean v4.24.0. The raw target `lake build Claims` uses only the local definitions and mathlib. The full case-study build also compiles the repository’s DSL and interpreter with the case-study toolchain for the translation proofs.
+From this folder, run `lake exe cache get` and `lake build`. Both packages use Lean and mathlib v4.36.0. The upstream extraction is from the authors’ Lean v4.33.1 release. The raw target `lake build Claims` uses only the local definitions and mathlib. The full case-study build also compiles the repository’s DSL and interpreter with the case-study toolchain for the translation proofs.
 
 ## First DSL translation
 
