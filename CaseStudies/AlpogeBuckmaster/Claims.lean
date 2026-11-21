@@ -1,4 +1,6 @@
-import Breakdown.CertCell.StatementDefs
+module
+public import PaperDefinitions
+@[expose] public section
 
 /-! Numerical assertions of Alpöge and Buckmaster, 20 November 2026.
 The seven inputs have the authors' types. The fifteen field signatures below are
