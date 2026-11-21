@@ -79,6 +79,6 @@ The approximate period and orders of magnitude have no certified tolerance in th
 
 From this folder, run `lake exe cache get` and `lake build`. Both packages use Lean and mathlib v4.36.0. The upstream extraction is from the authors’ Lean v4.33.1 release. The raw target `lake build Claims` uses only the local definitions and mathlib. The full case-study build also compiles the repository’s DSL and interpreter with the case-study toolchain for the translation proofs.
 
-## First DSL translation
+## DSL translation
 
-[Scalars.lean](Translation/Scalars.lean) gives a tensor map on four rank-zero real tensors. Its outputs are the transfer residual and the first smallness residual (7.25), including the square-root factor in the weight. [Bridge.lean](Translation/Bridge.lean) proves positivity of both outputs is equivalent to the two original strict bounds on a specified candidate. It also obtains this positivity directly from `Passes s`. The other clauses are recorded in their original form above.
+The [translation inventory](Translation/README.md) links each implemented block to the relevant numerical conditions and records the remaining connections to the common candidate.
