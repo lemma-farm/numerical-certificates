@@ -40,4 +40,23 @@ def pivotCount (nodes a b cols : Nat) (root : Fin nodes) :
       Expr.toReal (.integer (Int.ofNat b) - .integer (Int.ofNat cols)) + e;
     yieldTensors [count, positiveSlack, rootNonneg, columnCount]
 
+
+/-- Validate the owner and parent encodings before using assemble. The distinguished
+root alone uses -1; every other parent and every owner must be a valid node. -/
+def topology (nodes leaves cols : Nat) (root : Fin nodes) :
+    TensorMap [Flags nodes, Flags leaves, Flags cols] [Vec nodes, Vec leaves, Vec cols] :=
+  tensorMap [parent, leafOwner, columnOwner] =>
+    letTensor nodeIds : Flags nodes := Step.range nodes;
+    letTensor parentInRange : Vec nodes :=
+      ∑ᵀ (j) over [parent[j] as p, nodeIds[k] as i] => kronecker p i;
+    letTensor parentOk : Vec nodes :=
+      ∑ᵀ (j) over [parent[j] as p, parentInRange[j] as v] =>
+        kronecker j (.integer root.val) * kronecker p (-1) +
+        (1 - kronecker j (.integer root.val)) * v;
+    letTensor leavesOk : Vec leaves :=
+      ∑ᵀ (j) over [leafOwner[j] as o, nodeIds[k] as i] => kronecker o i;
+    letTensor columnsOk : Vec cols :=
+      ∑ᵀ (j) over [columnOwner[j] as o, nodeIds[k] as i] => kronecker o i;
+    yieldTensors [parentOk, leavesOk, columnsOk]
+
 end AlpogeBuckmaster.Translation.SignedTree

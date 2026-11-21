@@ -44,4 +44,44 @@ def withStretch : TensorMap [R0,R0,R0,R0,R0,R0,R0,R0,R0,R0,R0,R0,R0,R0]
       ∑ᵀ () over [cross[] as a, stretch[] as s, meanGrad[] as b] => a+s*b;
     yieldTensors [hess,curlGrad,c,g,v,z]
 
+
+private def leastEigen (axis : Bool) (j lo hi bottom top : Expr V .real) : Expr V .real :=
+  let radial := j * (j + (if axis then 2 else 1)) * (2 / (hi-lo))^2
+  let height := j * (j+1) * (2 / (top-bottom))^2
+  height + negPart (radial - height)
+
+/-- The three tail gains for a cell of fixed type and truncation degree Q.
+The last output checks the axis tag against the actual lower radial endpoint.
+The enclosing mesh must also impose increasing endpoints. -/
+def tailGains (axis : Bool) (Q : Nat) : TensorMap [R0,R0,R0,R0,R0,R0] [R0,R0,R0,R0] :=
+  tensorMap [rLo, rHi, zLo, zHi, mode, ε] =>
+    letTensor velGain : R0 :=
+      ∑ᵀ () over [rLo[] as l, rHi[] as h, zLo[] as b, zHi[] as t] =>
+        leastEigen axis (Expr.toReal (.integer Q)) l h b t;
+    letTensor baseGain : R0 :=
+      ∑ᵀ () over [rLo[] as l, rHi[] as h, zLo[] as b, zHi[] as t] =>
+        (if axis then 1 else l) * leastEigen axis (Expr.toReal (.integer (Int.ofNat (Q+1)))) l h b t;
+    letTensor hessGain : R0 :=
+      ∑ᵀ () over [baseGain[] as g, mode[] as k, rHi[] as h] => g + (posPart (k-2))^2/h;
+    letTensor curlGain : R0 :=
+      ∑ᵀ () over [baseGain[] as g, mode[] as k, rHi[] as h] => g + (posPart (k-1))^2/h;
+    letTensor tag : R0 :=
+      ∑ᵀ () over [rLo[] as l, ε[] as e] => if axis then e - Expr.sqrt (l^2) else l;
+    yieldTensors [hessGain,curlGain,velGain,tag]
+
+/-- TailBudget.Holds using the three gains returned above. -/
+def tailBudget : TensorMap [R0,R0,R0,R0,R0,R0,R0,R0,R0,R0,R0,R0,R0,R0] [R0] :=
+  tensorMap [hessFloor,curlGradFloor,curlAbsorb,gradAbsorb,velAbsorb,gradPotential,
+    velPotential,gradLeak,velLeak,globalLeak,hessGain,curlGain,velGain,ε] =>
+    letTensor velCharge : R0 :=
+      ∑ᵀ () over [velAbsorb[] as a, velPotential[] as p, velLeak[] as l] => posPart (a+p+l);
+    letTensor gradCharge : R0 :=
+      ∑ᵀ () over [gradAbsorb[] as g, curlAbsorb[] as a, curlGradFloor[] as f, curlGain[] as c] =>
+        g + 2*posPart (a-f*c);
+    letTensor margin : R0 :=
+      ∑ᵀ () over [hessFloor[] as h, hessGain[] as g, gradCharge[] as c, gradPotential[] as p,
+        gradLeak[] as l, globalLeak[] as b, velCharge[] as v, velGain[] as lam, ε[] as e] =>
+        h*g - (c+p+l+b+v/lam) + e;
+    yieldTensors [margin]
+
 end AlpogeBuckmaster.Translation.ModeBounds
