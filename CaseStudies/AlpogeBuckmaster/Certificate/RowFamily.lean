@@ -67,15 +67,20 @@ def weightChecks (s : Layout n) (offset : ℕ) : Region (Data s) (Tests s) :=
     letTensor margin : R0 := ∑ᵀ over [weight,cap,ε] => cap-weight+ε;
     yieldTensors [weight,margin]⟩
 
+/-- At the self-opposite label every coefficient must be real. -/
+def realityCheck (b : Block n) : TensorMap (CellRows.Inputs b.tests b.degree) [R0] :=
+  if b.label = 0 then
+    tensorMap [a,_lo,_hi,_bottom,_top,ε,_r,_z,_v] =>
+      letTensor errorSq : R0 := ∑ᵀ over [a[t,c,i,j]] => a.im^2;
+      letTensor realAtZero : R0 := ∑ᵀ over [errorSq,ε] => ε-errorSq;
+      yieldTensors [realAtZero]
+  else
+    tensorMap [_a,_lo,_hi,_bottom,_top,ε,_r,_z,_v] => yieldTensors [ε]
+
 def blockChecks (s : Layout n) (b : Block n) (offset : ℕ) : Region (Data s) (Tests s) :=
   let args := blockArgs s b offset
   let field := CellRows.fieldChecks b.tests b.degree (b.label.1 * (s.azimuthOrder : ℤ)) (s.mesh.cells b.cell).axis
-  let reality : TensorMap (CellRows.Inputs b.tests b.degree) [R0] :=
-    tensorMap [a,_lo,_hi,_bottom,_top,ε,_r,_z,_v] =>
-      letTensor errorSq : R0 := ∑ᵀ over [a[t,c,i,j]] => if b.label = 0 then a.im^2 else 0;
-      letTensor realAtZero : R0 := ∑ᵀ over [errorSq,ε] => ε-errorSq;
-      yieldTensors [realAtZero]
-  let polys := pipeMaps args (pairMaps field (pairMaps (CellRows.gramCheck b.tests b.degree) reality))
+  let polys := pipeMaps args (pairMaps field (pairMaps (CellRows.gramCheck b.tests b.degree) (realityCheck b)))
   (weightChecks s offset).inter ⟨[[],[],[],[],[b.tests],[b.tests],[b.tests],[],[]],polys⟩
 
 def blocksFrom (s : Layout n) (offset : ℕ) : List (Block n) → Region (Data s) (Tests s)

@@ -1,5 +1,6 @@
 import Translation.CellMesh
-import Translation.CellPolynomials
+import Translation.RowGram
+import Auxiliary.RowReality
 
 namespace AlpogeBuckmaster.Translation.RowFamily
 open NumericalCertificates Breakdown.CertCell ComplexNode
@@ -27,18 +28,17 @@ def blockOffset (s : Layout n) (i : BlockId s) : ℕ :=
 def rowWeight (s : Layout n) (w : Tensor (Data s)) (i : BlockId s) : ℝ :=
   readScalar s w (blockOffset s i)
 
-private def polyCoord {t d : ℕ} (i : Fin t) (c : Fin 3) (p q : Fin (d+1)) : Coord [t,3,d+1,d+1] :=
-  Fin.cases i (Fin.cases c (Fin.cases p (Fin.cases q (fun a => Fin.elim0 a))))
-
 private def oriented (label k : CellMesh.Key) (v : ℂ) : ℂ :=
   if label = 0 then (v.re : ℂ) else if k = label then v else starRingEnd ℂ v
+
+def blockCoefficients (s : Layout n) (w : Tensor (Data s)) (i : BlockId s) :=
+  let b := block s i
+  (CellRows.coefficientsAt b.tests b.degree (blockOffset s i+1) (.here : Slot [Data s] _)).eval (.cons w .nil)
 
 private def componentPoly (s : Layout n) (w : Tensor (Data s)) (i : BlockId s) (k : CellMesh.Key)
     (t : Fin (block s i).tests) (c : Fin 3) : CellPoly :=
   let b := block s i
-  let a := (CellRows.coefficientsAt b.tests b.degree (blockOffset s i+1) (.here : Slot [Data s] _)).eval
-    (.cons w .nil)
-  ⟨b.degree, fun p q => oriented b.label k (a (polyCoord t c p q))⟩
+  ⟨b.degree, fun p q => oriented b.label k (blockCoefficients s w i (CellPolynomials.coeffCoord t c p q))⟩
 
 def testPoly (s : Layout n) (w : Tensor (Data s)) (i : BlockId s) (k : CellMesh.Key)
     (t : ℕ) (c : Fin 3) : CellPoly :=
@@ -91,6 +91,50 @@ private theorem findBlock_self (s : Layout n) (hs : s.valid) (i : BlockId s) :
     exact ⟨i,List.mem_finRange i,decide_eq_true ⟨rfl,Or.inl rfl⟩⟩
   obtain ⟨j,hj⟩ := Option.isSome_iff_exists.mp existsBlock
   exact hj.trans (congrArg some (unique_rep s hs j i (findBlock_spec s cell k j hj)))
+
+private theorem split_at_block (s : Layout n) (j : BlockId s) :
+    s.blocks = s.blocks.take j.val ++ block s j :: s.blocks.drop (j.val+1) := by
+  change s.blocks = s.blocks.take j.val ++ s.blocks[j.val] :: _
+  rw [List.getElem_cons_drop, List.take_append_drop]
+
+/-- At the representative label the decoded field is exactly the polynomial
+read by the DSL, including at label zero. -/
+theorem representative_field (s : Layout n) (w : (certificate s).witness) (i : BlockId s)
+    (t : Fin (block s i).tests) (c : Fin 3) :
+    (decodeRows s w.val).testField (block s i).cell (block s i).label t c =
+      CellPolynomials.tablePoly (blockCoefficients s w.val i) t c := by
+  simp only [decodeRows,findBlock_self s (layout_valid s w),Option.map_some,Option.getD_some,
+    testPoly,dite_eq_left t.isLt]
+  unfold componentPoly CellPolynomials.tablePoly
+  apply congrArg (CellPoly.mk (block s i).degree)
+  funext p q
+  by_cases hz : (block s i).label = 0
+  · simp only [oriented,hz,↓reduceIte]
+    exact coefficients_real_at_zero s w _ _ _ (split_at_block s i) hz (CellPolynomials.coeffCoord t c p q)
+  · simp [oriented,hz]
+
+theorem representative_count (s : Layout n) (w : (certificate s).witness) (b : BlockId s) :
+    (decodeRows s w.val).testCount (block s b).cell (block s b).label = (block s b).tests := by
+  simp [decodeRows, findBlock_self s (layout_valid s w)]
+
+/-- The actual Gram tensor on the shared candidate and the authors' matrix
+agree entry for entry on the block's representative label. -/
+theorem representative_gram (s : Layout n) (w : (certificate s).witness) (b : BlockId s)
+    (i j : Fin (block s b).tests) :
+    let B := block s b
+    let box := CellMesh.decodeBox (meshData s w.val)
+    let K := box B.cell
+    let a := blockCoefficients s w.val b
+    ((CellPolynomials.testBlockMatrix B.tests B.degree B.degree).eval
+      (.cons a (.cons (fun _ => K.r₁) (.cons (fun _ => K.r₂)
+      (.cons (fun _ => K.z₁) (.cons (fun _ => K.z₂) .nil)))))).get .here (pairCoord i j) =
+      (decodeRows s w.val).testBlockMatrix box B.cell B.label
+        (i.cast (representative_count s w b).symm) (j.cast (representative_count s w b).symm) := by
+  intro B box K a
+  rw [CellPolynomials.gram_eval_integral a K ((mesh_valid s w).box_valid B.cell)]
+  unfold RowValues.testBlockMatrix
+  simp only [Fin.val_cast, B, representative_field s w b j, representative_field s w b i]
+  rfl
 
 private theorem neg_fixed (k : CellMesh.Key) (h : -k = k) : k = 0 := by
   obtain ⟨a,b⟩ := k
@@ -149,9 +193,7 @@ theorem tested_weights (s : Layout n) (w : (certificate s).witness)
     apply List.find?_isSome.mpr
     exact ⟨i,List.mem_finRange i,decide_eq_true (show (s.blocks.get i).represents cell k by rw [hi]; exact rep)⟩
   obtain ⟨j,hj⟩ := Option.isSome_iff_exists.mp present
-  have splitList : s.blocks = s.blocks.take j.val ++ block s j :: s.blocks.drop (j.val+1) := by
-    change s.blocks = s.blocks.take j.val ++ s.blocks[j.val] :: _
-    rw [List.getElem_cons_drop, List.take_append_drop]
+  have splitList := split_at_block s j
   simpa [decodeRows,hj,rowWeight,blockOffset] using block_weight_bounds s w _ _ _ splitList
 
 /-- The chosen finite indexing covers the elementary validity clauses for

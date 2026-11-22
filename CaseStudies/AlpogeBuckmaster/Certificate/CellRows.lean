@@ -39,6 +39,11 @@ private def monomial (x : Expr V .real) (p : Expr V .int) : Expr V .real := x ^ 
 def monomialDerivative (x width : Expr V .real) (p : Expr V .int) : Expr V .real :=
   (Expr.toReal p)*monomial x (p-1)*2/width
 
+/-- Restrict the radial and angular components to reference radius -1. -/
+def axisTraces (a : Slot Γ (Coeff tests d)) (v : Slot Γ R0) : Step Γ (CMat tests 2) :=
+  ∑ᵀ (i,c) over [a[i,c,p,q],v] =>
+    a * Expr.toComplex (monomial (-1) p * monomial v q)
+
 /-- The value and the two derivatives in the solenoidal condition all use the
 same polynomial. The factor p (or q) kills the derivative of a constant. -/
 def fieldChecks (tests d : Nat) (azimuth : ℤ) (axisCell : Bool) :
@@ -59,13 +64,20 @@ def fieldChecks (tests d : Nat) (azimuth : ℤ) (axisCell : Bool) :
       let imagPart := Expr.toReal (δ[c,1] * Expr.integer azimuth)*up*vq
       a * Expr.pair realPart imagPart;
     letTensor divZero : Vec tests := ∑ᵀ (i) over [div[i],ε] => ε-|div|;
-    letTensor traces : CMat tests 2 := ∑ᵀ (i,c) over [a[i,c,p,q],v] =>
-      a * Expr.toComplex (monomial (-1) p * monomial v q);
+    letTensor traces : CMat tests 2 := axisTraces a v;
     letTensor radialTrace : Vec tests := ∑ᵀ (i) over [traces[i,c],ε] =>
       δ[c,0] * (if axisCell then ε-|traces| else ε);
     letTensor angularTrace : Vec tests := ∑ᵀ (i) over [traces[i,c],ε] =>
       δ[c,1] * (if axisCell then ε-|traces| else ε);
     yieldTensors [radialLo,radialWidth,verticalLo,verticalWidth,divZero,radialTrace,angularTrace]
+
+def gramMargin (tests : ℕ) : TensorMap [CMat tests tests,CVec tests] [R0] :=
+  tensorMap [g,v] =>
+    letTensor form : R0 := ∑ᵀ over [v[i] as x,g[i,j],v[j] as y] =>
+      (Expr.pair x.re (-x.im) * g * y).re;
+    letTensor sq : R0 := ∑ᵀ over [v[i]] => v.re^2 + v.im^2;
+    letTensor margin : R0 := ∑ᵀ over [form,sq] => form + |1-sq|;
+    yieldTensors [margin]
 
 /-- On a unit vector the extra term vanishes, so strict positivity tests the
 Hermitian Gram form in every direction. For a zero-dimensional block it is 1. -/
@@ -74,12 +86,7 @@ def gramCheck (tests d : Nat) : TensorMap (Inputs tests d) [R0] :=
     tensorMap [a,lo,hi,bottom,top,_ε,_r,_z,_v] => yieldTensors [a,lo,hi,bottom,top]
   let vec : TensorMap (Inputs tests d) [CVec tests] :=
     tensorMap [_a,_lo,_hi,_bottom,_top,_ε,_r,_z,v] => yieldTensors [v]
-  pipeMaps (pairMaps (pipeMaps args (testBlockMatrix tests d d)) vec) (tensorMap [g,v] =>
-    letTensor form : R0 := ∑ᵀ over [v[i] as x,g[i,j],v[j] as y] =>
-      (Expr.pair x.re (-x.im) * g * y).re;
-    letTensor sq : R0 := ∑ᵀ over [v[i]] => v.re^2 + v.im^2;
-    letTensor margin : R0 := ∑ᵀ over [form,sq] => form + |1-sq|;
-    yieldTensors [margin])
+  pipeMaps (pairMaps (pipeMaps args (testBlockMatrix tests d d)) vec) (gramMargin tests)
 
 /-- One coefficient witness for the cell geometry, the pointwise row conditions
 and the positive-definite test block. The physical point and complex test

@@ -57,7 +57,7 @@ private def coordEquiv (m n : Nat) : Fin m × Fin n ≃ Coord [m,n] where
     refine Fin.cases ?_ (fun c => Fin.elim0 c) b
     rfl
 
-private theorem sumMatrix {m n : Nat} (f : Coord [m,n] → ℝ) :
+theorem sumMatrix {m n : Nat} {M : Type*} [AddCommMonoid M] (f : Coord [m,n] → M) :
     ∑ u, f u = ∑ i : Fin m, ∑ j : Fin n, f (pairCoord i j) :=
   ((coordEquiv m n).sum_comp f).symm.trans (Fintype.sum_prod_type (fun p : Fin m × Fin n => f (pairCoord p.1 p.2)))
 
@@ -92,7 +92,7 @@ private def vecEquiv (n : Nat) : Fin n ≃ Coord [n] where
     funext a
     exact Fin.cases rfl (fun b => Fin.elim0 b) a
 
-theorem sumVector {n : Nat} (f : Coord [n] → ℝ) :
+theorem sumVector {n : Nat} {M : Type*} [AddCommMonoid M] (f : Coord [n] → M) :
     ∑ u, f u = ∑ i : Fin n, f (vecCoord i) := ((vecEquiv n).sum_comp f).symm
 
 private def intWeight (x y : ℤ) : ℝ := ((if x - y = 0 then 1 else 0 : ℤ) : ℝ)
@@ -342,7 +342,7 @@ end TensorMap
 
 private abbrev sig (ss : List Shape) := ss.map fun s => (⟨.real, s⟩ : TensorTy)
 
-private theorem positive_append (s t : List Shape) (x : Tuple Tensor (sig s)) (y : Tuple Tensor (sig t)) :
+theorem allPositive_append (s t : List Shape) (x : Tuple Tensor (sig s)) (y : Tuple Tensor (sig t)) :
     allPositive (s++t) (cast (by simp [sig]) (x.append y)) ↔ allPositive s x ∧ allPositive t y := by
   induction s with
   | nil => cases x; simp [allPositive, Tuple.append, sig]
@@ -366,6 +366,6 @@ theorem Region.inter_mem (a b : Region P T) (w : Tensor P) (x : Tuple Tensor T) 
   change allPositive (a.shapes++b.shapes) ((cast (congrArg (TensorMap (P :: T)) e)
     (TensorMap.pairMaps a.residuals b.residuals)).eval (.cons w x)) ↔ _
   rw [run_cast e, TensorMap.pairMaps_eval]
-  apply positive_append
+  apply allPositive_append
 
 end NumericalCertificates

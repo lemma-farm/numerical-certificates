@@ -8,6 +8,19 @@ noncomputable section
 def meshData (s : Layout n) (w : Tensor (Data s)) : Tensor (CellMesh.Data n) :=
   (takePrefix (.here : Slot [Data s] _)).eval (.cons w .nil)
 
+/-- Restricting a complex vector to the first k slots is an ordinary prefix. -/
+theorem takePrefix_eval (v : Slot Γ (ComplexNode.CVec m)) (env : Tuple Tensor Γ) (hk : k ≤ m) (i : Fin k) :
+    (takePrefix (k := k) v).eval env (vecCoord i) = env.get v (vecCoord (i.castLE hk)) := by
+  change (∑ u : Coord [m], env.get v u * (((if (i.val : ℤ) - (u 0).val = 0 then 1 else 0 : ℤ) : ℝ) : ℂ)) = _
+  rw [sumVector]
+  rw [Finset.sum_eq_single (i.castLE hk)]
+  · simp [vecCoord]
+  · intro j _ h
+    have ne : (i.val : ℤ) ≠ j.val := by
+      exact_mod_cast (fun e => h (Fin.ext e.symm) : i.val ≠ j.val)
+    simp [vecCoord, sub_eq_zero, ne]
+  · simp
+
 private def atSlack (s : Layout n) (ε : Tensor R0) : Tuple Tensor (Tests s) :=
   .cons ε (.cons (fun _ => 0) (.cons (fun _ => 0) (.cons (fun _ => 0) .nil)))
 
@@ -74,6 +87,15 @@ theorem checked_block (s : Layout n) (w : (certificate s).witness)
 
 def readScalar (s : Layout n) (w : Tensor (Data s)) (offset : ℕ) : ℝ :=
   (CellRows.endpoint (.here : Slot [Data s] _) offset).eval (.cons w .nil) (fun a => Fin.elim0 a)
+
+/-- The walls decoded by the mesh and the endpoints read by each row block
+are entries of the same table. -/
+theorem meshData_wall (s : Layout n) (w : Tensor (Data s)) (i : Fin (4*n)) :
+    CellMesh.readWall (meshData s w) i = readScalar s w i.val := by
+  let h : 4*n ≤ 4*n+1+(s.blocks.map Block.width).sum := by omega
+  unfold CellMesh.readWall meshData readScalar
+  rw [takePrefix_eval _ _ h]
+  exact (CellRows.endpoint_eval (.here : Slot [Data s] _) (.cons w .nil) (i.castLE h) _).symm
 
 def weightCap (s : Layout n) (w : Tensor (Data s)) := readScalar s w (4*n)
 

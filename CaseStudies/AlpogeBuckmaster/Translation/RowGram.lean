@@ -1,4 +1,5 @@
 import Translation.CellPolynomials
+import Auxiliary.RowGram
 import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 
 namespace AlpogeBuckmaster.Translation.CellPolynomials
@@ -66,6 +67,26 @@ theorem polynomialPairing_eq (K : CellBox) (hK : IsCellBox K) (P Q : CellPoly) :
   simp_rw [integral_sum K _ (cont _)]
   simp [g,integral_terms P Q K hK,polynomialPairing]
 
+/-- One component of a test field read from the table used by the DSL. -/
+def tablePoly {n d : ℕ} (a : Tensor ⟨.complex,[n,3,d+1,d+1]⟩) (i : Fin n) (c : Fin 3) : CellPoly :=
+  ⟨d, fun p q => a (coeffCoord i c p q)⟩
+
+/-- Entrywise equality between the DSL contraction and the paper's weighted
+integral for the fields read from its coefficient tensor. -/
+theorem gram_eval_integral (a : Tensor ⟨.complex,[n,3,d+1,d+1]⟩) (K : CellBox) (hK : IsCellBox K)
+    (i j : Fin n) :
+    ((testBlockMatrix n d d).eval (.cons a (.cons (fun _ => K.r₁) (.cons (fun _ => K.r₂)
+      (.cons (fun _ => K.z₁) (.cons (fun _ => K.z₂) .nil)))))).get .here (pairCoord i j) =
+    ∫ x in K.rect, (x.1 : ℂ) * ∑ c : Fin 3,
+      (tablePoly a j c).eval K x * starRingEnd ℂ ((tablePoly a i c).eval K x) := by
+  rw [gram_eval]
+  simp_rw [Finset.mul_sum]
+  rw [integral_sum K _ (by intro c; simp only [CellPoly.eval,CellBox.refR,CellBox.refZ]; fun_prop)]
+  simp_rw [← polynomialPairing_eq K hK]
+  unfold polynomialPairing
+  simp_rw [Fintype.sum_prod_type]
+  rfl
+
 /-- The authors' entire complex Gram matrix is determined by finite coefficient
 contractions, with the column test unconjugated and the row test conjugated. -/
 theorem testBlockMatrix_entry (R : RowValues n m) (box : Fin n → CellBox) (b : Fin n)
@@ -78,6 +99,17 @@ theorem testBlockMatrix_entry (R : RowValues n m) (box : Fin n → CellBox) (b :
   intro c
   simp only [CellPoly.eval,CellBox.refR,CellBox.refZ]
   fun_prop
+
+/-- Hermitian symmetry needs no separate numerical test for the decoded Gram matrix. -/
+theorem testBlockMatrix_hermitian (R : RowValues n m) (box : Fin n → CellBox) (b : Fin n)
+    (label : ℤ × ℤ) : (R.testBlockMatrix box b label).IsHermitian := by
+  ext i j
+  change starRingEnd ℂ (∫ x in (box b).rect, _) = ∫ x in (box b).rect, _
+  rw [← integral_conj]
+  apply integral_congr_ae
+  filter_upwards with x
+  simp [map_sum,mul_comm]
+
 
 end
 end AlpogeBuckmaster.Translation.CellPolynomials
