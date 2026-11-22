@@ -1,0 +1,217 @@
+import Translation.ProfileField
+import Translation.Parameters
+import Mathlib.Analysis.Calculus.FDeriv.Basic
+
+namespace AlpogeBuckmaster.Translation.ShiftEnclosure
+open NumericalCertificates RealNode ProfileField
+
+structure Layout where
+  chart : Chart
+  centre : FieldSpec
+  tangents : List FieldSpec
+  arity : tangents.length = chart.parameters
+  refChart : Chart
+  refMembers : List Member
+  adjoint : Fin chart.parameters → Bool
+  /-- The mesh has shells+1 bounded radial intervals, plus the exterior. -/
+  shells : Nat
+
+private abbrev k (s : Layout) := s.chart.parameters
+private abbrev refC (s : Layout) := { s.refChart with parameters := 0 }
+private abbrev family (s : Layout) := FamilyData s.chart s.centre s.tangents
+private abbrev reference (s : Layout) := ProfileField.Data (refC s) s.refMembers
+private abbrev offRef (s : Layout) := scalarWidth + (family s).shape.head!
+private abbrev offRadius (s : Layout) := offRef s + (reference s).shape.head!
+private abbrev offScale (s : Layout) := offRadius s + k s
+private abbrev offStep (s : Layout) := offScale s + k s
+private abbrev offKnot (s : Layout) := offStep s + 1
+private abbrev n (s : Layout) := s.shells+2
+private abbrev offCentre (s : Layout) := offKnot s + n s
+private abbrev offBox (s : Layout) := offCentre s + n s
+
+/-- Shared scalar, profile-family and reference blocks, domain radii and scales,
+a positive secant radius, then a radial mesh and two tables of gradient bounds. -/
+abbrev Data (s : Layout) := Vec (offBox s + n s)
+private abbrev Tests (s : Layout) := [R0,Vec (k s),R0,Vec 3,Vec 3]
+private abbrev Args (s : Layout) := Data s :: Tests s
+
+private def readAt (w : Slot Γ (Vec m)) (j : Nat) : Step Γ R0 :=
+  ∑ᵀ () over [w[i] as v] => kronecker i (.integer j)*v
+
+private def slice (w : Slot Γ (Vec m)) (offset : Nat) : Step Γ (Vec l) :=
+  ∑ᵀ (i) over [w[j] as v] => kronecker j (.integer offset+i)*v
+
+private def absR (a : Expr V .real) := Expr.sqrt (a^2)
+private def maxR (a b : Expr V .real) := (a+b+absR (a-b))/2
+private def minR (a b : Expr V .real) := (a+b-absR (a-b))/2
+
+private def flags (s : Layout) : Step Γ (Flags (k s)) :=
+  ∑ᵀ (i) over [] =>
+    (List.finRange (k s)).foldl (fun acc j =>
+      if s.adjoint j then acc + kronecker i (.integer j.val) else acc) 0
+
+private def domain (s : Layout) : TensorMap (Args s) [Vec (k s)] :=
+  let prepare : TensorMap (Args s) [Flags (k s),Vec (k s),Vec (k s),R0,Vec (k s)] :=
+    tensorMap [w,_ε,z,_σ,_y,_h] =>
+      letTensor adj : Flags (k s) := flags s;
+      letTensor radius : Vec (k s) := slice w (offRadius s);
+      letTensor scale : Vec (k s) := slice w (offScale s);
+      letTensor stiff : R0 := readAt w ScalarField.stiffRadius.column;
+      yieldTensors [adj,radius,scale,stiff,z]
+  pipeMaps prepare (Parameters.project (k s))
+
+private def normSq (v : Slot Γ (Vec 3)) : Step Γ R0 :=
+  ∑ᵀ () over [v[i] as z] => z^2
+
+private abbrev Query (s : Layout) := [Data s,Vec (k s),R0,Vec 3]
+
+/-- y, y+h', and ‖h'‖, where h' covers the closed ball of the supplied
+positive secant radius. Min/max acts only on real magnitudes. -/
+private def positions (s : Layout) : TensorMap (Args s) [Vec 3,Vec 3,R0] :=
+  tensorMap [w,_ε,_z,_σ,y,h] =>
+    letTensor radius : R0 := readAt w (offStep s);
+    letTensor sq : R0 := normSq h;
+    letTensor step : Vec 3 := ∑ᵀ (i) over [h[i] as v,sq[] as a,radius[] as δ] =>
+      δ*v/maxR 1 (Expr.sqrt a);
+    letTensor endpt : Vec 3 := ∑ᵀ (i) over [y[i] as u,step[i] as v] => u+v;
+    letTensor lenSq : R0 := normSq step;
+    letTensor len : R0 := ∑ᵀ () over [lenSq[] as z] => Expr.sqrt z;
+    yieldTensors [y,endpt,len]
+
+/-- Both differences at one common query. The reference uses its own finite
+coefficients; its static parameter dimension is zero. -/
+private def differences (s : Layout) : TensorMap (Query s) [Vec 3,Vec 3] :=
+  let refArgs : TensorMap (Query s) [reference s,Vec 0,R0,Vec 3] := tensorMap [w,_q,σ,y] =>
+    letTensor block : reference s := slice w (offRef s);
+    letTensor z : Vec 0 := ∑ᵀ (i) over [] => 0;
+    yieldTensors [block,z,σ,y]
+  let ref := pipeMaps refArgs (ProfileField.evaluate (refC s) s.refMembers)
+  let sample : TensorMap (Query s) [family s,Vec (k s),R0,Vec 3] := tensorMap [w,q,σ,y] =>
+    letTensor block : family s := slice w scalarWidth;
+    yieldTensors [block,q,σ,y]
+  let atZero : TensorMap (Query s) (Query s) := tensorMap [w,_q,σ,y] =>
+    letTensor z : Vec (k s) := ∑ᵀ (i) over [] => 0;
+    yieldTensors [w,z,σ,y]
+  let field := pipeMaps sample (ProfileField.affine s.chart s.centre s.tangents s.arity)
+  let assemble : TensorMap [Vec 3,Vec 3,Vec 3] [Vec 3,Vec 3] := tensorMap [fq,f0,g] =>
+    letTensor centre : Vec 3 := ∑ᵀ (i) over [f0[i] as v,g[i] as u] => v-u;
+    letTensor box : Vec 3 := ∑ᵀ (i) over [fq[i] as v,f0[i] as u] => v-u;
+    yieldTensors [centre,box]
+  pipeMaps (pairMaps field (pairMaps (pipeMaps atZero field) ref)) assemble
+
+private abbrev PackedQuery (s : Layout) := [Vec (k s),Data s,R0,R0,Vec 3,Vec 3,R0]
+
+private def evaluated (s : Layout) : TensorMap (Args s)
+    [Vec 3,Vec 3,Vec 3,Vec 3,Data s,R0,Vec 3,R0] :=
+  let env : TensorMap (Args s) [Data s,R0,R0] := tensorMap [w,ε,_z,σ,_y,_h] => yieldTensors [w,ε,σ]
+  let pack := pairMaps (domain s) (pairMaps env (positions s))
+  let left : TensorMap (PackedQuery s) (Query s) :=
+    tensorMap [q,w,_ε,σ,y,_yh,_len] => yieldTensors [w,q,σ,y]
+  let right : TensorMap (PackedQuery s) (Query s) :=
+    tensorMap [q,w,_ε,σ,_y,yh,_len] => yieldTensors [w,q,σ,yh]
+  let retain : TensorMap (PackedQuery s) [Data s,R0,Vec 3,R0] :=
+    tensorMap [_q,w,ε,_σ,y,_yh,len] => yieldTensors [w,ε,y,len]
+  pipeMaps pack (pairMaps (pipeMaps left (differences s)) (pairMaps (pipeMaps right (differences s)) retain))
+
+/-- Linear interpolation on [Rᵢ,Rᵢ₊₁], continued by b_last*(R_last/r)^2.
+Differences of clipped coordinates avoid any test on a real-valued index. -/
+private def envelope (m : Nat) (b knots : Slot Γ (Vec (m+2))) (r : Slot Γ R0) : Step Γ R0 :=
+  ∑ᵀ () over [b[i] as v,knots[j] as lo,knots[l] as hi,r[] as z] =>
+    let u := minR 1 (maxR 0 ((z-lo)/(hi-lo)))
+    let start := kronecker i 0 * kronecker j 0 * kronecker l 0
+    let change := kronecker l (j+1)*(kronecker i l - kronecker i j)*u
+    let tail := kronecker i (.integer (m+1)) * kronecker j i * kronecker l i *
+      ((lo/maxR lo z)^2-1)
+    v*(start+change+tail)
+
+private def distance (a b : Slot Γ (Vec 3)) : Step Γ R0 :=
+  ∑ᵀ () over [a[i] as v,b[i] as u] => (v-u)^2
+
+private def pointwise (s : Layout) : TensorMap (Args s) [R0,R0,R0,R0] :=
+  pipeMaps (evaluated s) (tensorMap [fc,fb,fcEnd,fbEnd,w,ε,y,len] =>
+    letTensor cSup : R0 := readAt w ScalarField.centreSup.column;
+    letTensor bSup : R0 := readAt w ScalarField.boxSup.column;
+    letTensor rr : R0 := normSq y;
+    letTensor r : R0 := ∑ᵀ () over [rr[] as z] => Expr.sqrt z;
+    letTensor cs : R0 := normSq fc;
+    letTensor bs : R0 := normSq fb;
+    letTensor cm : R0 := ∑ᵀ () over [cs[] as a,cSup[] as b,ε[] as e] => b-Expr.sqrt a+e;
+    letTensor bm : R0 := ∑ᵀ () over [bs[] as a,bSup[] as b,ε[] as e] => b-Expr.sqrt a+e;
+    letTensor knots : Vec (n s) := slice w (offKnot s);
+    letTensor cb : Vec (n s) := slice w (offCentre s);
+    letTensor bb : Vec (n s) := slice w (offBox s);
+    letTensor ce : R0 := envelope s.shells cb knots r;
+    letTensor be : R0 := envelope s.shells bb knots r;
+    letTensor cd : R0 := distance fc fcEnd;
+    letTensor bd : R0 := distance fb fbEnd;
+    letTensor cg : R0 := ∑ᵀ () over [ce[] as cap,len[] as h,cd[] as d,ε[] as e] => cap*h-Expr.sqrt d+e;
+    letTensor bg : R0 := ∑ᵀ () over [be[] as cap,len[] as h,bd[] as d,ε[] as e] => cap*h-Expr.sqrt d+e;
+    yieldTensors [cm,bm,cg,bg])
+
+/-- For p=2 or 3, bound each shell by its larger endpoint. The exterior
+integral is 4π b^p R³/(2p-3), using Euclidean volume in dimension three. -/
+private def mass (m p : Nat) (knots b : Slot Γ (Vec (m+2))) : Step Γ R0 :=
+  ∑ᵀ () over [knots[i] as r,knots[j] as s,b[i] as a,b[j] as c] =>
+    4*Expr.pi*(kronecker j (i+1) * (s^3-r^3) * (maxR a c)^p / 3 +
+      kronecker i (.integer (m+1))*kronecker j i * r^3*a^p/Expr.toReal (.integer (2*p-3)))
+
+private def meshChecks (s : Layout) : Region (Data s) (Tests s) :=
+  ⟨[[],[],[s.shells+1],[n s],[n s],[k s],[k s],[],[]],tensorMap [w,ε,_z,_σ,_y,_h] =>
+    letTensor step : R0 := readAt w (offStep s);
+    letTensor knots : Vec (n s) := slice w (offKnot s);
+    letTensor first : R0 := ∑ᵀ () over [knots[i] as v,ε[] as e] => kronecker i 0*(e-absR v);
+    letTensor gaps : Vec (s.shells+1) := ∑ᵀ (i) over [knots[j] as v] =>
+      (kronecker j (i+1)-kronecker j i)*v;
+    letTensor cb : Vec (n s) := slice w (offCentre s);
+    letTensor bb : Vec (n s) := slice w (offBox s);
+    letTensor cn : Vec (n s) := ∑ᵀ (i) over [cb[i] as v,ε[] as e] => v+e;
+    letTensor bn : Vec (n s) := ∑ᵀ (i) over [bb[i] as v,ε[] as e] => v+e;
+    letTensor a : Flags (k s) := flags s;
+    letTensor radii : Vec (k s) := slice w (offRadius s);
+    letTensor scales : Vec (k s) := slice w (offScale s);
+    letTensor rn : Vec (k s) := ∑ᵀ (i) over [a[i] as flag,radii[i] as v,ε[] as e] =>
+      Expr.toReal flag*v+e;
+    letTensor sn : Vec (k s) := ∑ᵀ (i) over [scales[i] as v] => v^2;
+    letTensor ci : R0 := mass s.shells 2 knots cb;
+    letTensor bi : R0 := mass s.shells 3 knots bb;
+    letTensor cg : R0 := readAt w ScalarField.centreGrad.column;
+    letTensor bg : R0 := readAt w ScalarField.boxGrad.column;
+    letTensor cm : R0 := ∑ᵀ () over [ci[] as a,cg[] as b,ε[] as e] => b^2-a+e;
+    letTensor bm : R0 := ∑ᵀ () over [bi[] as a,bg[] as b,ε[] as e] => b^3-a+e;
+    yieldTensors [step,first,gaps,cn,bn,rn,sn,cm,bm]⟩
+
+private def block (s : Layout) (offset : Nat) (c : Certificate (Vec width) [R0]) :
+    Region (Data s) (Tests s) :=
+  let select : TensorMap (Args s) [Vec width,R0] := tensorMap [w,ε,_z,_σ,_y,_h] =>
+    letTensor data : Vec width := slice w offset;
+    yieldTensors [data,ε]
+  ⟨c.conclusion.shapes,pipeMaps select c.conclusion.residuals⟩
+
+private def both (a b : Region P T) : Region P T :=
+  ⟨a.shapes++b.shapes, by simpa only [List.map_append] using pairMaps a.residuals b.residuals⟩
+
+/-- One witness for the shift estimates and the scalar tests that consume
+them. Test inputs are positive slack, an unrestricted parameter seed, time,
+base point and displacement seed. The reference is an encoded zero-parameter
+field whose identification with D.given belongs to the global decoder. -/
+def certificate (s : Layout) : Certificate (Data s) (Tests s) where
+  premise := ⟨[[]],tensorMap [_w,ε,_z,_σ,_y,_h] => yieldTensors [ε]⟩
+  conclusion :=
+    both (block s 0 scalarCertificate)
+      (both (block s scalarWidth (ProfileField.affineCertificate s.chart s.centre s.tangents s.arity))
+        (both (block s (offRef s) (ProfileField.certificate (refC s) s.refMembers))
+          (both (meshChecks s) ⟨[[],[],[],[]],pointwise s⟩)))
+
+/-- The local secant test bounds the exact operator norm used by
+ShiftNumbersBounded, including the total fderiv at exceptional points. -/
+theorem norm_fderiv_of_secants {E F : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [NormedAddCommGroup F] [NormedSpace ℝ F] (f : E → F) (x : E) {δ b : ℝ}
+    (hδ : 0 < δ) (hb : 0 ≤ b)
+    (test : ∀ h : E, ‖h‖ ≤ δ → ‖f (x+h)-f x‖ ≤ b*‖h‖) :
+    ‖fderiv ℝ f x‖ ≤ b := by
+  apply norm_fderiv_le_of_lip' ℝ hb
+  filter_upwards [Metric.ball_mem_nhds x hδ] with y hy
+  have hh : ‖y-x‖ ≤ δ := by simpa [dist_eq_norm] using (show dist y x < δ from hy).le
+  simpa [add_comm x] using test (y-x) hh
+
+end AlpogeBuckmaster.Translation.ShiftEnclosure
