@@ -3,6 +3,12 @@ import NumericalCertificates.Contract
 
 namespace NumericalCertificates
 
+instance : Coe (Expr V .int) (Expr V .real) := ⟨.toReal⟩
+instance : Coe (Expr V .real) (Expr V .complex) := ⟨.toComplex⟩
+
+/-- Integer zero indicator: one at zero, zero elsewhere. -/
+def isZero (x : Expr V .int) : Expr V .int := .delta x
+
 instance : Add (Expr V k) := ⟨.add⟩
 instance : Sub (Expr V k) := ⟨.sub⟩
 instance : Mul (Expr V k) := ⟨.mul⟩
@@ -42,7 +48,7 @@ private def withVars {o : TensorTy} {ts : List TensorTy} (src : Tuple (Slot Γ) 
     (fun i => .var (.entry i)))
 
 declare_syntax_cat tensorSource
-syntax ident "[" ident,* "]" "as" ident : tensorSource
+syntax ident "[" ident,* "]" ("as" ident)? : tensorSource
 
 /-- Embed an integer expression in a specified scalar sort, emitting explicit casts. -/
 def Expr.fromInteger {V : Kind → Type} (x : Expr V .int) : (k : Kind) → Expr V k
@@ -61,21 +67,23 @@ open Lean in
 macro "∑ᵀ" "(" os:ident,* ")" "over" "[" bs:tensorSource,* "]" "=>" body:term : term => do
   let mut coords : Array (TSyntax `ident × TSyntax `term) := #[]
   let mut entries : Array (TSyntax `ident × TSyntax `term) := #[]
-  let mut refs ← `(Tuple.nil)
+  let mut sources : Array (TSyntax `ident × Bool) := #[]
   for (i, a) in os.getElems.zipIdx do
     let n := Syntax.mkNumLit (toString a)
     coords := coords.push (i, ← `(outVar ⟨$n, by dsimp <;> decide⟩))
   for (b, h) in bs.getElems.zipIdx do
-    let `(tensorSource| $_:ident [$is:ident,*] as $v:ident) := b
+    let `(tensorSource| $src:ident [$is:ident,*] $[as $alias:ident]?) := b
       | Macro.throwErrorAt b "expected a tensor source"
     let pos ← slotAt h
-    entries := entries.push (v, ← `(entryVar $pos))
+    sources := sources.push (src, alias.isNone)
+    entries := entries.push (alias.getD src, ← `(entryVar $pos))
     for (i, a) in is.getElems.zipIdx do
       let n := Syntax.mkNumLit (toString a)
       coords := coords.push (i, ← `(axisVar $pos ⟨$n, by dsimp <;> decide⟩))
-  for b in bs.getElems.reverse do
-    let `(tensorSource| $src:ident [$_:ident,*] as $_:ident) := b
-      | Macro.throwErrorAt b "expected a tensor source"
+  let mut refs ← `(Tuple.nil)
+  for (src, implicitName) in sources.reverse do
+    if implicitName && sources.countP (fun s => s.1.getId == src.getId) > 1 then
+      Macro.throwErrorAt src "repeated tensor source: give each occurrence a distinct `as` name"
     refs ← `(Tuple.cons $src $refs)
   let mut e := body
   let mut bindings := #[]
@@ -90,6 +98,9 @@ macro "∑ᵀ" "(" os:ident,* ")" "over" "[" bs:tensorSource,* "]" "=>" body:ter
     bindings := bindings.push (v,x)
   for (n,x) in bindings.reverse do e ← `(let $n := $x; $e)
   `(withVars $refs (fun outVar axisVar entryVar => $e))
+
+macro "∑ᵀ" "over" "[" bs:tensorSource,* "]" "=>" body:term : term =>
+  `(∑ᵀ () over [$bs,*] => $body)
 
 private def withBound (s : Step Γ t) (f : Slot (t :: Γ) t → TensorMap (t :: Γ) ts) :
     TensorMap Γ ts := .bind s (f .here)
@@ -122,5 +133,12 @@ macro "tensorMap" "[" ns:ident,* "]" "=>" b:tensorBlock : term => do
   let mut pat ← `(Tuple.nil)
   for n in names.reverse do pat ← `(Tuple.cons $n $pat)
   `(withInputs (fun | $pat => $e))
+
+/-- Declare each tensor slot together with its type, followed by the output types. -/
+syntax "tensorMap" "[" (ident " : " term),* "]" " → " "[" term,* "]" " => " tensorBlock : term
+
+macro_rules
+  | `(tensorMap [$[$names:ident : $types:term],*] → [$outputs:term,*] => $body:tensorBlock) =>
+    `((tensorMap [$names,*] => $body : TensorMap [$types,*] [$outputs,*]))
 
 end NumericalCertificates

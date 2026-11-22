@@ -55,10 +55,16 @@ The same p must work for every x. A witness making the premise empty satisfies t
 
 ## Writing tensor maps
 
+Write each input as `name : type` in the `tensorMap` header. The list after `→` specifies the output types in the order of `yieldTensors`.
+
+A source listed once in a sum can bind its entry under its own name. For example, `∑ᵀ over [fitted[i]] => fitted * fitted` sums the squares of a real vector’s entries. Scalar sums may omit the empty output coordinates `()`. Use distinct aliases when reading the same tensor twice, as in `∑ᵀ over [A[i,j] as a, A[j,i] as b] => a * b`. An alias also resolves a collision with an index name.
+
+Expressions coerce from integer to real and from real to complex. The integer zero indicator `isZero m` evaluates to 1 at zero and 0 elsewhere. For example, `isZero fitted * absR periodRate * coord` multiplies the real factors by the indicator of an integer flag.
+
 This matrix multiplication is the Lean source from the auxiliary module. Here A has shape [m,k], B has shape [k,n], and each repeated coordinate name imposes equality with its first occurrence.
 
 ```lean
-tensorMap [A, B] =>
+tensorMap [A : matrix m k, B : matrix k n] → [matrix m n] =>
   letTensor C : matrix m n :=
     ∑ᵀ (u,v) over [A[u,j] as a, B[j,v] as b] =>
       a * b;
@@ -70,7 +76,7 @@ At output (u,v), the surviving terms select row u of A, column v of B and a comm
 For a sparse matrix, let rows and cols be integer vectors and vals a real vector, each of length nnz. Repeating p identifies the three storage positions. Their entries row and col are matrix coordinates.
 
 ```lean
-tensorMap [rows, cols, vals] =>
+tensorMap [rows : vector .int nnz, cols : vector .int nnz, vals : vector .real nnz] → [matrix m n] =>
   letTensor dense : matrix m n :=
     ∑ᵀ (i,j) over [rows[p] as row, cols[p] as col, vals[p] as a] =>
       a * kronecker row i * kronecker col j;

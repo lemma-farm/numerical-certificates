@@ -12,17 +12,15 @@ def mask (i j : Expr V .int) : Expr V .real := toReal (delta (i - j))
 
 def cis (x : Expr V .real) : Expr V .complex := pair (cos x) (sin x)
 
-def matmul (m k n : Nat) :
-    TensorMap [matrix m k, matrix k n] [matrix m n] :=
-  tensorMap [A, B] =>
+def matmul (m k n : Nat) :=
+  tensorMap [A : matrix m k, B : matrix k n] → [matrix m n] =>
     letTensor C : matrix m n :=
       ∑ᵀ (u,v) over [A[u,j] as a, B[j,v] as b] =>
         a * b;
     yieldTensors [C]
 
-def sparseToDense (m n nnz : Nat) :
-    TensorMap [vector .int nnz, vector .int nnz, vector .real nnz] [matrix m n] :=
-  tensorMap [rows, cols, vals] =>
+def sparseToDense (m n nnz : Nat) :=
+  tensorMap [rows : vector .int nnz, cols : vector .int nnz, vals : vector .real nnz] → [matrix m n] =>
     letTensor dense : matrix m n :=
       ∑ᵀ (i,j) over [rows[p] as row, cols[p] as col, vals[p] as a] =>
         a * kronecker row i * kronecker col j;
