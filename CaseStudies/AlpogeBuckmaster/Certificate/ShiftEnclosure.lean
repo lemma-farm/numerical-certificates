@@ -23,21 +23,21 @@ private abbrev reference (s : Layout) := ProfileField.Data (refC s) s.refMembers
 private abbrev offRef (s : Layout) := scalarWidth + (family s).shape.head!
 private abbrev offRadius (s : Layout) := offRef s + (reference s).shape.head!
 private abbrev offScale (s : Layout) := offRadius s + k s
-private abbrev offStep (s : Layout) := offScale s + k s
-private abbrev offKnot (s : Layout) := offStep s + 1
+abbrev offStep (s : Layout) := offScale s + k s
+abbrev offKnot (s : Layout) := offStep s + 1
 private abbrev n (s : Layout) := s.shells+2
-private abbrev offCentre (s : Layout) := offKnot s + n s
-private abbrev offBox (s : Layout) := offCentre s + n s
+abbrev offCentre (s : Layout) := offKnot s + n s
+abbrev offBox (s : Layout) := offCentre s + n s
 
 private abbrev offFrame (s : Layout) := offBox s + n s
 
 /-- The final two row-major matrices store the frame and its right inverse.
 All earlier scalar, field, domain and radial-budget offsets are independent of them. -/
 abbrev Data (s : Layout) := Vec (offFrame s + 2 * k s * k s)
-private abbrev Tests (s : Layout) := [R0,Vec (k s),R0,Vec 3,Vec 3]
+abbrev Tests (s : Layout) := [R0,Vec (k s),R0,Vec 3,Vec 3]
 private abbrev Args (s : Layout) := Data s :: Tests s
 
-private def readAt (w : Slot Γ (Vec m)) (j : Nat) : Step Γ R0 :=
+def readAt (w : Slot Γ (Vec m)) (j : Nat) : Step Γ R0 :=
   ∑ᵀ over [w[i] as v] => δ[i, .integer j]*v
 
 def slice (w : Slot Γ (Vec m)) (offset : Nat) : Step Γ (Vec l) :=
@@ -69,14 +69,17 @@ def displacementStep (seed : Slot Γ (Vec 3)) (sq radius : Slot Γ R0) : Step Γ
 
 private abbrev Query (s : Layout) := [Data s,Vec (k s),R0,Vec 3]
 
+def endpoint (base step : Slot Γ (Vec 3)) : Step Γ (Vec 3) :=
+  ∑ᵀ (i) over [base[i],step[i]] => base+step
+
 /-- y, y+h', and ‖h'‖, where h' covers the closed ball of the supplied
 positive secant radius. Min/max acts only on real magnitudes. -/
-private def positions (s : Layout) : TensorMap (Args s) [Vec 3,Vec 3,R0] :=
+def positions (s : Layout) : TensorMap (Args s) [Vec 3,Vec 3,R0] :=
   tensorMap [w,_ε,_z,_σ,y,h] =>
     letTensor radius : R0 := readAt w (offStep s);
     letTensor sq : R0 := normSq h;
     letTensor step : Vec 3 := displacementStep h sq radius;
-    letTensor endpt : Vec 3 := ∑ᵀ (i) over [y[i] as u,step[i] as v] => u+v;
+    letTensor endpt : Vec 3 := endpoint y step;
     letTensor lenSq : R0 := normSq step;
     letTensor len : R0 := ∑ᵀ over [lenSq] => Expr.sqrt lenSq;
     yieldTensors [y,endpt,len]
@@ -127,7 +130,7 @@ def envelope (m : Nat) (b knots : Slot Γ (Vec (m+2))) (r : Slot Γ R0) : Step �
       ((lo/maxR lo r)^2-1)
     v*(start+change+tail)
 
-private def distance (a b : Slot Γ (Vec 3)) : Step Γ R0 :=
+def distance (a b : Slot Γ (Vec 3)) : Step Γ R0 :=
   ∑ᵀ over [a[i] as v,b[i] as u] => (v-u)^2
 
 private def pointwise (s : Layout) : TensorMap (Args s) [R0,R0,R0,R0] :=
@@ -158,7 +161,7 @@ def mass (m p : Nat) (knots b : Slot Γ (Vec (m+2))) : Step Γ R0 :=
     4*Expr.pi*(δ[j, i+1] * (s^3-r^3) * (maxR a c)^p / 3 +
       δ[i, .integer (m+1)]*δ[j, i] * r^3*a^p/Expr.toReal (.integer (2*p-3)))
 
-private def meshChecks (s : Layout) : Region (Data s) (Tests s) :=
+def meshChecks (s : Layout) : Region (Data s) (Tests s) :=
   ⟨[[],[],[s.shells+1],[n s],[n s],[k s],[k s],[],[]],tensorMap [w,ε,_z,_σ,_y,_h] =>
     letTensor step : R0 := readAt w (offStep s);
     letTensor knots : Vec (n s) := slice w (offKnot s);
@@ -210,8 +213,8 @@ def frameChecks (s : Layout) : Region (Data s) (Tests s) :=
     (pipeMaps inverseArgs (Frame.certificate (k s)).conclusion.residuals)
     (pipeMaps normArgs (Parameters.stiffNorm (k s))))⟩
 
-private def both (a b : Region P T) : Region P T :=
-  ⟨a.shapes++b.shapes, by simpa only [List.map_append] using pairMaps a.residuals b.residuals⟩
+def pointwiseChecks (s : Layout) : Region (Data s) (Tests s) :=
+  ⟨[[],[],[],[]],pointwise s⟩
 
 /-- One witness for the shift estimates and the scalar tests that consume
 them. Test inputs are positive slack, an unrestricted parameter seed, time,
@@ -220,9 +223,9 @@ field whose identification with D.given belongs to the global decoder. -/
 def certificate (s : Layout) : Certificate (Data s) (Tests s) where
   premise := ⟨[[]],tensorMap [_w,ε,_z,_σ,_y,_h] => yieldTensors [ε]⟩
   conclusion :=
-    both (block s 0 scalarCertificate)
-      (both (block s scalarWidth (ProfileField.affineCertificate s.chart s.centre s.tangents s.arity))
-        (both (block s (offRef s) (ProfileField.certificate (refC s) s.refMembers))
-          (both (frameChecks s) (both (meshChecks s) ⟨[[],[],[],[]],pointwise s⟩))))
+    Region.inter (block s 0 scalarCertificate)
+      (Region.inter (block s scalarWidth (ProfileField.affineCertificate s.chart s.centre s.tangents s.arity))
+        (Region.inter (block s (offRef s) (ProfileField.certificate (refC s) s.refMembers))
+          (Region.inter (frameChecks s) (Region.inter (meshChecks s) (pointwiseChecks s)))))
 
 end AlpogeBuckmaster.Translation.ShiftEnclosure

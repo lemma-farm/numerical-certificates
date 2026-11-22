@@ -261,45 +261,15 @@ private def rowWeightMaxUpper : TensorMap [ScalarWitness, R0] [R0] :=
     yieldTensors [residual]
 
 
-private abbrev Ren (Γ Δ : List TensorTy) := ∀ {t}, Slot Γ t → Slot Δ t
+open TensorMap (Ren inlineMap)
 
-private def liftRen (r : Ren Γ Δ) : Ren (t :: Γ) (t :: Δ)
-  | _, .here => .here
-  | _, .next i => .next (r i)
+/-- Compose two tensor programs, substituting intermediate outputs as slots. -/
+abbrev pipeMaps (first : TensorMap Γ Δ) (second : TensorMap Δ Θ) : TensorMap Γ Θ :=
+  TensorMap.pipeMaps first second
 
-private def renameRefs (r : Ren Γ Δ) : Tuple (Slot Γ) ts → Tuple (Slot Δ) ts
-  | .nil => .nil
-  | .cons i is => .cons (r i) (renameRefs r is)
-
-private def renameStep (r : Ren Γ Δ) : Step Γ t → Step Δ t
-  | .range n => .range n
-  | .sum refs body => .sum (renameRefs r refs) body
-
-/-- Inline a residual map and pass its output slots to the rest of the program.
-The continuation also receives the embedding of the original input signature. -/
-private def inlineMap {Γ Δ : List TensorTy} (r : Ren Γ Δ) (m : TensorMap Γ ts)
-    (cont : ∀ {Ξ}, Ren Δ Ξ → Tuple (Slot Ξ) ts → TensorMap Ξ outs) : TensorMap Δ outs :=
-  match m with
-  | .ret refs => cont (fun i => i) (renameRefs r refs)
-  | .bind st tail =>
-    .bind (renameStep r st) (inlineMap (liftRen r) tail (fun e vs => cont (fun i => e (.next i)) vs))
-
-/-- Compose two typed tensor programs, substituting all intermediate results
-as slots in the same program. -/
-def pipeMaps (first : TensorMap Γ Δ) (second : TensorMap Δ Θ) : TensorMap Γ Θ :=
-  inlineMap (fun i => i) first fun _ refs =>
-    inlineMap (fun i => refs.get i) second fun _ out => .ret out
-
-private def appendSlots (xs : Tuple (Slot Γ) Δ) (ys : Tuple (Slot Γ) Θ) :
-    Tuple (Slot Γ) (Δ ++ Θ) :=
-  match xs with
-  | .nil => ys
-  | .cons x tail => .cons x (appendSlots tail ys)
-
-/-- Evaluate both maps on exactly the same input bindings. -/
-def pairMaps (f : TensorMap Γ Δ) (g : TensorMap Γ Θ) : TensorMap Γ (Δ ++ Θ) :=
-  inlineMap (fun i => i) f fun r xs =>
-    inlineMap r g fun s ys => .ret (appendSlots (renameRefs s xs) ys)
+/-- Run both programs on the same inputs and append their outputs. -/
+abbrev pairMaps (f : TensorMap Γ Δ) (g : TensorMap Γ Θ) : TensorMap Γ (Δ ++ Θ) :=
+  TensorMap.pairMaps f g
 
 private def collect (r : Ren Γ Δ) (ms : List (TensorMap Γ [R0])) :
     TensorMap Δ ((List.replicate ms.length ([] : Shape)).map fun s => ⟨.real, s⟩) :=

@@ -177,4 +177,49 @@ macro_rules
   | `(tensorMap [$[$names:ident : $types:term],*] → [$outputs:term,*] => $body:tensorBlock) =>
     `((tensorMap [$names,*] => $body : TensorMap [$types,*] [$outputs,*]))
 
+def Tuple.append {F : α → Type} : Tuple F left → Tuple F right → Tuple F (left ++ right)
+  | .nil, ys => ys
+  | .cons x xs, ys => .cons x (xs.append ys)
+
+namespace TensorMap
+
+abbrev Ren (Γ Δ : List TensorTy) := ∀ {t}, Slot Γ t → Slot Δ t
+
+def liftRen (r : Ren Γ Δ) : Ren (t :: Γ) (t :: Δ)
+  | _, .here => .here
+  | _, .next i => .next (r i)
+
+def renameRefs (r : Ren Γ Δ) : Tuple (Slot Γ) ts → Tuple (Slot Δ) ts
+  | .nil => .nil
+  | .cons i is => .cons (r i) (renameRefs r is)
+
+def renameStep (r : Ren Γ Δ) : Step Γ t → Step Δ t
+  | .range n => .range n
+  | .sum refs body => .sum (renameRefs r refs) body
+
+/-- Inline a residual map and pass its output slots to the rest of the program.
+The continuation also receives the embedding of the original input signature. -/
+def inlineMap {Γ Δ : List TensorTy} (r : Ren Γ Δ) (m : TensorMap Γ ts)
+    (cont : ∀ {Ξ}, Ren Δ Ξ → Tuple (Slot Ξ) ts → TensorMap Ξ outs) : TensorMap Δ outs :=
+  match m with
+  | .ret refs => cont (fun i => i) (renameRefs r refs)
+  | .bind st tail =>
+    .bind (renameStep r st) (inlineMap (liftRen r) tail (fun e vs => cont (fun i => e (.next i)) vs))
+
+/-- Compose two typed tensor programs, substituting all intermediate results
+as slots in the same program. -/
+def pipeMaps (first : TensorMap Γ Δ) (second : TensorMap Δ Θ) : TensorMap Γ Θ :=
+  inlineMap (fun i => i) first fun _ refs =>
+    inlineMap (fun i => refs.get i) second fun _ out => .ret out
+
+/-- Evaluate both maps on exactly the same input bindings. -/
+def pairMaps (f : TensorMap Γ Δ) (g : TensorMap Γ Θ) : TensorMap Γ (Δ ++ Θ) :=
+  inlineMap (fun i => i) f fun r xs =>
+    inlineMap r g fun s ys => .ret ((renameRefs s xs).append ys)
+
+end TensorMap
+
+def Region.inter (a b : Region P T) : Region P T :=
+  ⟨a.shapes ++ b.shapes, by simpa only [List.map_append] using TensorMap.pairMaps a.residuals b.residuals⟩
+
 end NumericalCertificates

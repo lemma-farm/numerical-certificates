@@ -57,5 +57,34 @@ theorem displacement_after_normSq (seed : Slot Γ (Vec 3)) (radius : Slot Γ R0)
       (.cons ((normSq seed).eval env) env) (vecCoord i) = displacement d x i :=
   displacementStep_eval (.next seed) .here (.next radius) (.cons ((normSq seed).eval env) env) x d hx (normSq_eval seed env x hx) hd i
 
+/-- Evaluation of the endpoint sum on its three Cartesian coordinates. -/
+theorem endpoint_eval (base step : Slot Γ (Vec 3)) (env : Tuple Tensor Γ) (x h : Space3)
+    (hx : ∀ u, env.get base u = x (u 0)) (hh : ∀ u, env.get step u = h (u 0)) (i : Fin 3) :
+    (endpoint base step).eval env (vecCoord i) = (x+h) i := by
+  change (∑ u : Coord [3], ∑ v : Coord [3],
+    (env.get base u + env.get step v) * gate i (u 0) * gate i (v 0)) = _
+  simp_rw [sumVector]
+  change (∑ j : Fin 3, ∑ l : Fin 3, (env.get base (vecCoord j)+env.get step (vecCoord l)) *
+    gate i j * gate i l) = _
+  simp only [gate_eq, mul_ite, mul_one, mul_zero, Finset.sum_ite_eq, Finset.mem_univ, ite_true]
+  rw [hx, hh]
+  rfl
+
+/-- The argument to the square root in the secant residual is the Euclidean
+squared distance of the two sampled field values. -/
+theorem distance_eval (base finish : Slot Γ (Vec 3)) (env : Tuple Tensor Γ) (x y : Space3)
+    (hx : ∀ u, env.get base u = x (u 0)) (hy : ∀ u, env.get finish u = y (u 0)) (o : Coord []) :
+    (distance base finish).eval env o = ‖y-x‖^2 := by
+  change (∑ u : Coord [3], ∑ v : Coord [3], (env.get base u-env.get finish v)^2 * gate (u 0) (v 0)) = _
+  simp_rw [sumVector]
+  change (∑ j : Fin 3, ∑ l : Fin 3, (env.get base (vecCoord j)-env.get finish (vecCoord l))^2 * gate j l) = _
+  simp only [gate_eq, mul_ite, mul_one, mul_zero, Finset.sum_ite_eq, Finset.mem_univ, ite_true]
+  rw [norm_sub_rev, EuclideanSpace.norm_eq,
+    Real.sq_sqrt (Finset.sum_nonneg fun _ _ => sq_nonneg _)]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [hx, hy]
+  simp [vecCoord]
+
 end
 end AlpogeBuckmaster.Translation.ShiftEnclosure
