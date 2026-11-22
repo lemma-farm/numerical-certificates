@@ -44,6 +44,24 @@ def axisTraces (a : Slot Γ (Coeff tests d)) (v : Slot Γ R0) : Step Γ (CMat te
   ∑ᵀ (i,c) over [a[i,c,p,q],v] =>
     a * Expr.toComplex (monomial (-1) p * monomial v q)
 
+def axisMargin (traces : Slot Γ (CMat tests 2)) (ε : Slot Γ R0) (axis : Bool) (c : Fin 2) : Step Γ (Vec tests) :=
+  ∑ᵀ (i) over [traces[i,k],ε] =>
+    δ[k,Expr.integer c.val] * (if axis then ε-|traces| else ε)
+
+def divergenceStep (a : Slot Γ (Coeff tests d)) (r u v radialWidth verticalWidth : Slot Γ R0)
+    (azimuth : ℤ) : Step Γ (CVec tests) :=
+  ∑ᵀ (i) over [a[i,c,p,q],r,u,v,radialWidth,verticalWidth] =>
+    let up := monomial u p
+    let vq := monomial v q
+    let ur := monomialDerivative u radialWidth p
+    let vz := monomialDerivative v verticalWidth q
+    let realPart := δ[c,0]*(r*ur+up)*vq + δ[c,2]*r*up*vz
+    let imagPart := Expr.toReal (δ[c,1] * Expr.integer azimuth)*up*vq
+    a * Expr.pair realPart imagPart
+
+def zeroMargin (v : Slot Γ (CVec tests)) (ε : Slot Γ R0) : Step Γ (Vec tests) :=
+  ∑ᵀ (i) over [v[i],ε] => ε-|v|
+
 /-- The value and the two derivatives in the solenoidal condition all use the
 same polynomial. The factor p (or q) kills the derivative of a constant. -/
 def fieldChecks (tests d : Nat) (azimuth : ℤ) (axisCell : Bool) :
@@ -55,20 +73,11 @@ def fieldChecks (tests d : Nat) (azimuth : ℤ) (axisCell : Bool) :
     letTensor verticalWidth : R0 := ∑ᵀ over [bottom,top] => top-bottom;
     letTensor u : R0 := ∑ᵀ over [r,lo,hi] => (2*r-lo-hi)/(hi-lo);
     letTensor v : R0 := ∑ᵀ over [z,bottom,top] => (2*z-bottom-top)/(top-bottom);
-    letTensor div : CVec tests := ∑ᵀ (i) over [a[i,c,p,q],r,u,v,radialWidth,verticalWidth] =>
-      let up := monomial u p
-      let vq := monomial v q
-      let ur := monomialDerivative u radialWidth p
-      let vz := monomialDerivative v verticalWidth q
-      let realPart := δ[c,0]*(r*ur+up)*vq + δ[c,2]*r*up*vz
-      let imagPart := Expr.toReal (δ[c,1] * Expr.integer azimuth)*up*vq
-      a * Expr.pair realPart imagPart;
-    letTensor divZero : Vec tests := ∑ᵀ (i) over [div[i],ε] => ε-|div|;
+    letTensor div : CVec tests := divergenceStep a r u v radialWidth verticalWidth azimuth;
+    letTensor divZero : Vec tests := zeroMargin div ε;
     letTensor traces : CMat tests 2 := axisTraces a v;
-    letTensor radialTrace : Vec tests := ∑ᵀ (i) over [traces[i,c],ε] =>
-      δ[c,0] * (if axisCell then ε-|traces| else ε);
-    letTensor angularTrace : Vec tests := ∑ᵀ (i) over [traces[i,c],ε] =>
-      δ[c,1] * (if axisCell then ε-|traces| else ε);
+    letTensor radialTrace : Vec tests := axisMargin traces ε axisCell 0;
+    letTensor angularTrace : Vec tests := axisMargin traces ε axisCell 1;
     yieldTensors [radialLo,radialWidth,verticalLo,verticalWidth,divZero,radialTrace,angularTrace]
 
 def gramMargin (tests : ℕ) : TensorMap [CMat tests tests,CVec tests] [R0] :=

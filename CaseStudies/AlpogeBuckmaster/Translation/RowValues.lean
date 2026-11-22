@@ -196,6 +196,12 @@ theorem tested_weights (s : Layout n) (w : (certificate s).witness)
   have splitList := split_at_block s j
   simpa [decodeRows,hj,rowWeight,blockOffset] using block_weight_bounds s w _ _ _ splitList
 
+theorem row_representation (s : Layout n) (w : Tensor (Data s)) (a : Fin (Fintype.card (RowIndex s))) :
+    let R := decodeRows s w
+    ∃ (b : BlockId s) (t : Fin (block s b).tests), R.cellOf a = (block s b).cell ∧
+      R.labelOf a = (block s b).label ∧ R.testOf a = t.val :=
+  ⟨((row s) a).1, ((row s) a).2.1, rfl, rfl, rfl⟩
+
 /-- The chosen finite indexing covers the elementary validity clauses for
 every row, including self-opposite labels and zero-test blocks. -/
 theorem row_index_clauses (s : Layout n) (w : (certificate s).witness) :

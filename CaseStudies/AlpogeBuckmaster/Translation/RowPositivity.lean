@@ -13,7 +13,7 @@ def gramTensor (s : Layout n) (w : Tensor (Data s)) (b : BlockId s) : Tensor (CM
     (.cons (blockCoefficients s w b) (.cons (fun _ => K.r₁) (.cons (fun _ => K.r₂)
       (.cons (fun _ => K.z₁) (.cons (fun _ => K.z₂) .nil)))))).get .here
 
-private theorem args_eval (s : Layout n) (w : Tensor (Data s)) (b : BlockId s) (ε r z : Tensor R0)
+theorem blockArgs_eval (s : Layout n) (w : Tensor (Data s)) (b : BlockId s) (ε r z : Tensor R0)
     (v : Tensor (CVec ((s.blocks.map Block.tests).sum))) :
     let B := block s b
     let K := CellMesh.decodeBox (meshData s w) B.cell
@@ -77,7 +77,7 @@ private theorem margin_run (s : Layout n) (w : Tensor (Data s)) (b : BlockId s)
     ((CellRows.gramCheck B.tests B.degree).eval env).get .here o =
       (star x ⬝ᵥ gramMatrix s w b *ᵥ x).re + |1-CellRows.vectorSquare x| := by
   intro B input env x
-  have he := args_eval s w b (fun _ => 1) (fun _ => 0) (fun _ => 0) v
+  have he := blockArgs_eval s w b (fun _ => 1) (fun _ => 0) (fun _ => 0) v
   dsimp only [env,input]
   rw [he, gramCheck_run]
   exact CellRows.gramMargin_eval (gramTensor s w b) (prefixVector v B.tests) o

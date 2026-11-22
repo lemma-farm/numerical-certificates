@@ -2,7 +2,7 @@ import Translation.RowGram
 import Certificate.CellRows
 
 namespace AlpogeBuckmaster.Translation.CellRows
-open NumericalCertificates CellPolynomials ComplexNode Breakdown.CertCell Breakdown.CellCert.CellAnalysis
+open NumericalCertificates CellPolynomials RealNode ComplexNode Breakdown.CertCell Breakdown.CellCert.CellAnalysis
 noncomputable section
 
 private def eqWeight (x y : ℕ) : ℂ := (((if (x : ℤ) - y = 0 then 1 else 0 : ℤ) : ℝ) : ℂ)
@@ -39,6 +39,21 @@ theorem axisTraces_paper (a : Slot Γ (Coeff tests d)) (v : Slot Γ R0) (env : T
   rw [axisTraces_eval a v env _ hv]
   simp [tablePoly,CellPoly.eval,ref]
   rfl
+
+private def select (i j : ℕ) : ℝ := ((if (i : ℤ)-j=0 then 1 else 0 : ℤ) : ℝ)
+private theorem select_fin (i j : Fin n) : select i.val j.val = if i = j then 1 else 0 := by
+  by_cases h : i=j <;> simp [select,h,sub_eq_zero,show i.val = j.val ↔ i=j from Fin.ext_iff.symm]
+
+theorem axisMargin_eval (traces : Slot Γ (CMat tests 2)) (ε : Slot Γ R0) (env : Tuple Tensor Γ)
+    (c : Fin 2) (i : Fin tests) (e : ℝ) (he : ∀ o, env.get ε o = e) :
+    (axisMargin traces ε true c).eval env (vecCoord i) = e - ‖env.get traces (pairCoord i c)‖ := by
+  change (∑ u : Coord [tests,2], ∑ o : Coord [], select (u 1).val c.val *
+    (env.get ε o - Real.sqrt ((env.get traces u).re^2+(env.get traces u).im^2)) * select i.val (u 0).val) = _
+  rw [sumMatrix]
+  change (∑ j : Fin tests, ∑ k : Fin 2, ∑ o : Coord [], select k.val c.val *
+    (env.get ε o - Real.sqrt ((env.get traces (pairCoord j k)).re^2 + (env.get traces (pairCoord j k)).im^2)) *
+    select i.val j.val) = _
+  simp [Coord,he,select_fin,mul_ite,ite_mul,Finset.sum_ite_irrel,Complex.norm_def,Complex.normSq_apply,pow_two]
 
 end
 end AlpogeBuckmaster.Translation.CellRows
