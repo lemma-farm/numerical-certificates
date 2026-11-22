@@ -1,5 +1,6 @@
 import Certificate.ProfileField
 import Certificate.Parameters
+import Certificate.Frame
 
 namespace AlpogeBuckmaster.Translation.ShiftEnclosure
 open NumericalCertificates RealNode ProfileField
@@ -28,9 +29,11 @@ private abbrev n (s : Layout) := s.shells+2
 private abbrev offCentre (s : Layout) := offKnot s + n s
 private abbrev offBox (s : Layout) := offCentre s + n s
 
-/-- Shared scalar, profile-family and reference blocks, domain radii and scales,
-a positive secant radius, then a radial mesh and two tables of gradient bounds. -/
-abbrev Data (s : Layout) := Vec (offBox s + n s)
+private abbrev offFrame (s : Layout) := offBox s + n s
+
+/-- The final two row-major matrices store the frame and its right inverse.
+All earlier scalar, field, domain and radial-budget offsets are independent of them. -/
+abbrev Data (s : Layout) := Vec (offFrame s + 2 * k s * k s)
 private abbrev Tests (s : Layout) := [R0,Vec (k s),R0,Vec 3,Vec 3]
 private abbrev Args (s : Layout) := Data s :: Tests s
 
@@ -185,6 +188,26 @@ private def block (s : Layout) (offset : Nat) (c : Certificate (Vec width) [R0])
     yieldTensors [data,ε]
   ⟨c.conclusion.shapes,pipeMaps select c.conclusion.residuals⟩
 
+/-- The same pair of planes feeds the inverse residual and the stiff norm.
+The free vector ranges over all of ℝᵏ, before parameter projection. -/
+def frameChecks (s : Layout) : Region (Data s) (Tests s) :=
+  let pack : TensorMap (Args s) [Frame.Data (k s),Flags (k s),R0,Vec (k s),R0] :=
+    tensorMap [w, ε, x, _σ, _y, _h] =>
+      letTensor planes : Frame.Data (k s) := ∑ᵀ (p,i,j) over [w[h]] =>
+        δ[h, .integer (offFrame s) + (p * .integer (k s) + i) * .integer (k s) + j] * w;
+      letTensor adj : Flags (k s) := flags s;
+      letTensor bound : R0 := readAt w ScalarField.stiffNorm.column;
+      yieldTensors [planes,adj,bound,x,ε]
+  let inverseArgs := tensorMap [planes : Frame.Data (k s), _adj : Flags (k s), _bound : R0,
+      _x : Vec (k s), ε : R0] → [Frame.Data (k s),R0] => yieldTensors [planes,ε]
+  let normArgs := tensorMap [planes : Frame.Data (k s), adj : Flags (k s), bound : R0,
+      x : Vec (k s), ε : R0] → [Flags (k s),Mat (k s) (k s),R0,Vec (k s),R0] =>
+    letTensor frame : Mat (k s) (k s) := Frame.plane planes 0;
+    yieldTensors [adj,frame,bound,x,ε]
+  ⟨[[],[]], pipeMaps pack (pairMaps
+    (pipeMaps inverseArgs (Frame.certificate (k s)).conclusion.residuals)
+    (pipeMaps normArgs (Parameters.stiffNorm (k s))))⟩
+
 private def both (a b : Region P T) : Region P T :=
   ⟨a.shapes++b.shapes, by simpa only [List.map_append] using pairMaps a.residuals b.residuals⟩
 
@@ -198,6 +221,6 @@ def certificate (s : Layout) : Certificate (Data s) (Tests s) where
     both (block s 0 scalarCertificate)
       (both (block s scalarWidth (ProfileField.affineCertificate s.chart s.centre s.tangents s.arity))
         (both (block s (offRef s) (ProfileField.certificate (refC s) s.refMembers))
-          (both (meshChecks s) ⟨[[],[],[],[]],pointwise s⟩)))
+          (both (frameChecks s) (both (meshChecks s) ⟨[[],[],[],[]],pointwise s⟩))))
 
 end AlpogeBuckmaster.Translation.ShiftEnclosure
