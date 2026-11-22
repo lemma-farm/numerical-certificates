@@ -12,21 +12,12 @@ private theorem select_fin (i j : Fin n) : select i.val j.val = if i=j then 1 el
   by_cases h : i=j <;> simp [select, sub_eq_zero, h, show i.val = j.val ↔ i=j from Fin.ext_iff.symm]
 
 private theorem single (v : Coord [n] → ℝ) (j : Fin n) :
-    (∑ u : Coord [n], select (u 0).val j.val * v u) = v (vecCoord j) := by
-  rw [sumVector]
-  change (∑ i : Fin n, select i.val j.val * v (vecCoord i)) = _
-  simp [select_fin, ite_mul]
+    (∑ u : Coord [n], select (u 0).val j.val * v u) = v (vecCoord j) :=
+  sum_delta_vector_fin v j
 
 theorem readAt_eval (w : Slot Γ (Vec n)) (j : ℕ) (env : Tuple Tensor Γ) (o : Coord []) :
     (readAt w j).eval env o = packedEntry (env.get w) 0 j := by
-  change (∑ u : Coord [n], select (u 0).val j * env.get w u) = _
-  by_cases h : j < n
-  · simpa [packedEntry, h] using single (env.get w) (⟨j,h⟩ : Fin n)
-  · have miss (u : Coord [n]) : select (u 0).val j = 0 := by
-      have hu := (u 0).isLt
-      have : ((u 0).val : ℤ) ≠ j := by change (u 0).val < n at hu; omega
-      simp [select, sub_eq_zero, this]
-    simp [miss, packedEntry, h]
+  simpa only [packedEntry, Nat.zero_add, vectorEntry] using sum_delta_vector (env.get w) j
 
 /-- The mesh region ignores parameter, time, point and displacement. Fixing
 their seeds to zero leaves every positive slack available for this region. -/

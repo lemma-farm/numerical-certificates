@@ -85,7 +85,8 @@ private def basisTable (a : Axis) (deriv : Nat) (k : Slot Γ (Vec (a.cells+1))) 
   ∑ᵀ (i,h) over [k[j] as lo, k[l] as hi, s] =>
     δ[j, i] * δ[l, i+1] * basis a deriv i h lo hi (minUnit s)
 
-private def coefficients (t x : Axis) (w : Slot Γ (Data t x)) :
+/-- The complex coefficient matrix used by evaluation, reflection and endpoint tests. -/
+def coefficients (t x : Axis) (w : Slot Γ (Data t x)) :
     Step Γ ⟨.complex,[t.width,x.width]⟩ :=
   ∑ᵀ (i,j) over [w[h] as z] =>
     let ix := .integer (t.cells+1+(x.cells+1)) + 2*(i * .integer x.width+j)

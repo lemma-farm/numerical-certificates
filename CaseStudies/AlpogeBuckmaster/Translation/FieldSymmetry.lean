@@ -1,4 +1,5 @@
 import Translation.FieldClasses
+import Translation.JetCoefficients
 import Auxiliary.ShiftMesh
 
 namespace AlpogeBuckmaster.Translation.ProfileKey
@@ -25,6 +26,35 @@ private theorem axis_sym (s : Layout) (d : ℕ) (l j : ℤ) (whole : Bool) (ht h
   simp only [axisCertificate,Region.inter_mem] at pass
   exact ⟨stream_sym _ _ _ _ (fun ε he => block_pass _ _ _ _ (pass ε he).2.2.1),
     stream_sym _ _ _ _ (fun ε he => block_pass _ _ _ _ (pass ε he).2.2.2)⟩
+
+private theorem stream_start (t x : JetSpline.Axis) (realCoef : Bool) (v : Tensor (JetSpline.Data t x))
+    (h : ∀ ε : ℝ, 0 < ε → (streamRules t x realCoef).conclusion.Mem v (.cons (fun _ => ε) .nil)) :
+    (JetSpline.decode t x v).VanishesAtStart := by
+  apply JetSpline.vanishesAtStart_of_checks
+  intro ε he
+  have pass := h ε he
+  cases realCoef with
+  | false =>
+    simp only [streamRules, Bool.false_eq_true, ↓reduceIte, Region.inter_mem] at pass
+    have values := pass.2
+    unfold Region.Mem at values
+    rw [TensorMap.pipeMaps_eval] at values
+    exact values.1
+  | true =>
+    simp only [streamRules, ↓reduceIte, Region.inter_mem] at pass
+    have values := pass.2
+    unfold Region.Mem at values
+    exact values.1
+
+private theorem axis_start (s : Layout) (d : ℕ) (l j : ℤ) (whole : Bool) (ht hx)
+    (w : (axisCertificate s d l j whole ht hx).witness) :
+    (JetSpline.decode s.radialT s.radialX (block w.val (radial s) _)).VanishesAtStart ∧
+    (JetSpline.decode s.polarT s.polarX (block w.val (polar s) _)).VanishesAtStart := by
+  have pass (ε : ℝ) (he : 0 < ε) := w.property (.cons (fun _ => ε) .nil)
+    (by unfold Region.Mem; exact ⟨fun _ => he,trivial⟩)
+  simp only [axisCertificate, Region.inter_mem] at pass
+  exact ⟨stream_start _ _ _ _ (fun ε he => block_pass _ _ _ _ (pass ε he).2.2.1),
+    stream_start _ _ _ _ (fun ε he => block_pass _ _ _ _ (pass ε he).2.2.2)⟩
 
 private theorem conj_sym (s : Layout) (k : Key) (hm hr hp)
     (w : (nonaxisCertificate s k hm hr hp).witness) (fixed : 2*k.timeLabel=k.azimuth ∧ k.phaseIndex=0) :
@@ -99,6 +129,23 @@ theorem givenJets_symmetric_axes (c : Chart) (rs : List Member) (w : (certificat
     change -(k.timeLabel-k.azimuth)=k.timeLabel at time
     change -k.phaseIndex=k.phaseIndex at phase
     exact ProfileKey.conj_sym (layout c g) k hm hr hp (memberWitness c pre _ post w) (by omega)
+
+/-- The `typeTwo_start` field of `IsGivenJetData` for the actual key lookup
+and the two coefficient blocks of this witness. -/
+theorem givenJets_typeTwo_start (c : Chart) (rs : List Member) (w : (certificate c rs).witness)
+    (k : FieldKey) (hk : k ∈ (givenJets c rs w.val).keys) (axis : k.label.1 = 0) :
+    let J := (givenJets c rs w.val).data k
+    J.stream.VanishesAtStart ∧ J.swirl.VanishesAtStart := by
+  simp only [givenJets_keys, List.mem_toFinset, List.mem_map] at hk
+  obtain ⟨r,member,rfl⟩ := hk
+  obtain ⟨pre,post,rfl⟩ := List.mem_iff_append.mp member
+  dsimp only
+  rw [givenJets_at]
+  cases r with
+  | nonaxis g k hm hr hp => exact (hm axis).elim
+  | axis g high l j ht hx =>
+    exact ProfileKey.axis_start (layout c g) c.originDegree l j c.wholeOrigin ht hx
+      (memberWitness c pre _ post w)
 
 /-- Reality of the extra axis coefficient in the paper's self-conjugacy condition. -/
 theorem givenJets_axisCoef_conj (c : Chart) (rs : List Member) (w : (certificate c rs).witness)

@@ -11,12 +11,8 @@ private abbrev knot (w : Tensor (Vec n)) (o : ℕ) (a : Axis) : Tensor (Vec (a.c
 private def gate (i j : ℤ) : ℝ := ((if i-j=0 then 1 else 0 : ℤ) : ℝ)
 
 private theorem pick (j : Fin m) (f : Coord [m] → ℝ) :
-    (∑ u : Coord [m], gate (u 0).val j.val * f u) = f (vecCoord j) := by
-  rw [sumVector]
-  change (∑ i : Fin m, gate i.val j.val * f (vecCoord i)) = _
-  have sel (i : Fin m) : gate i.val j.val = if i=j then 1 else 0 := by
-    by_cases h : i=j <;> simp [gate,sub_eq_zero,h,Fin.ext_iff.symm]
-  simp [sel,ite_mul]
+    (∑ u : Coord [m], gate (u 0).val j.val * f u) = f (vecCoord j) :=
+  sum_delta_vector_fin f j
 
 private theorem gap_pos (v : Tensor (Vec (m+1))) (i : Fin m)
     (h : 0 < ∑ u : Coord [m+1], (gate (u 0).val ((i.val : ℤ)+1)-gate (u 0).val i.val)*v u) :
