@@ -7,21 +7,28 @@ private def absR (a : Expr V .real) := Expr.sqrt (a ^ 2)
 private def minimum (a b : Expr V .real) := (a + b - absR (a - b)) / 2
 private def maximum (a b : Expr V .real) := (a + b + absR (a - b)) / 2
 
+def projectNorm (a : Slot Γ (Flags k)) (s z : Slot Γ (Vec k)) : Step Γ R0 :=
+  ∑ᵀ () over [a[i] as flag, s[i] as v, z[i] as u] =>
+    Expr.toReal (Expr.delta flag) * (v * u)^2
+
+def projectShrink (radius normSq : Slot Γ R0) : Step Γ R0 :=
+  ∑ᵀ () over [radius[] as r, normSq[] as n] => r / maximum r (Expr.sqrt n)
+
+def projectPoint (a : Slot Γ (Flags k)) (r z : Slot Γ (Vec k)) (shrink : Slot Γ R0) :
+    Step Γ (Vec k) :=
+  ∑ᵀ (i) over [a[i] as flag, r[i] as rad, z[i] as u, shrink[] as t] =>
+    (1 - Expr.toReal (Expr.delta flag)) * maximum (-rad) (minimum rad u) +
+      Expr.toReal (Expr.delta flag) * (t*u)
+
 /-- Parametrize the closed parameter box and weighted ball using an unrestricted
 real test vector. The scalar and indexed sign conditions require nonnegative radii
 and nonzero scales. At stiffRadius = 0 total division sends the stiff part to zero. -/
 def project (k : Nat) :
     TensorMap [Flags k, Vec k, Vec k, R0, Vec k] [Vec k] :=
   tensorMap [adjoint, radius, scale, stiffRadius, z] =>
-    letTensor normSq : R0 :=
-      ∑ᵀ () over [adjoint[i] as a, scale[i] as s, z[i] as u] =>
-        Expr.toReal (Expr.delta a) * (s * u) ^ 2;
-    letTensor shrink : R0 :=
-      ∑ᵀ () over [stiffRadius[] as r, normSq[] as n] => r / maximum r (Expr.sqrt n);
-    letTensor q : Vec k :=
-      ∑ᵀ (i) over [adjoint[i] as a, radius[i] as r, z[i] as u, shrink[] as t] =>
-        (1 - Expr.toReal (Expr.delta a)) * maximum (-r) (minimum r u) +
-          Expr.toReal (Expr.delta a) * (t * u);
+    letTensor normSq : R0 := projectNorm adjoint scale z;
+    letTensor shrink : R0 := projectShrink stiffRadius normSq;
+    letTensor q : Vec k := projectPoint adjoint radius z shrink;
     yieldTensors [q]
 
 private def onAdjoint (flags : Slot Γ (Flags k)) (values : Slot Γ (Vec k))

@@ -1,5 +1,5 @@
 import Claims
-import Translation.Scalars
+import Translation.ParameterDomain
 
 namespace AlpogeBuckmaster.Translation
 open NumericalCertificates Breakdown
@@ -16,5 +16,19 @@ theorem strictBounds_of_passes (s : Inputs) (h : Passes s) :
     allPositive [[], []] (strictBounds.eval (inputs s.D.cert.transferLoss
       s.D.cert.coerciveTotal s.D.cert.weight s.D.cert.supBound)) :=
   (strictBounds_at s).2 ⟨h.certificate.transfer_lt, h.certificate.small_first⟩
+
+/-- Unrestricted DSL tests cover exactly the closed parameter domain in the raw
+hypothesis, under its radius and scale signs. The proposition can depend on
+all the other shared candidate data. -/
+theorem forall_project_iff (d : ExtendedCertificateData k)
+    (hb : 0 ≤ d.stiffRadius) (hr : ∀ i ∈ d.adjointSet, 0 ≤ d.radius i)
+    (hs : ∀ i ∉ d.adjointSet, d.scale i ≠ 0) (P : (Fin k → ℝ) → Prop) :
+    (∀ z, P (fun i => ((Parameters.project k).eval
+      (Parameters.arguments d.adjointSet d.radius d.scale d.stiffRadius z)).get .here (vecCoord i))) ↔
+      ∀ q ∈ d.params, P q := by
+  have he := Parameters.range_project d.adjointSet d.radius d.scale hb hr hs
+  change Set.range _ = d.params at he
+  rw [← he]
+  exact Set.forall_mem_range.symm
 
 end AlpogeBuckmaster.Translation
