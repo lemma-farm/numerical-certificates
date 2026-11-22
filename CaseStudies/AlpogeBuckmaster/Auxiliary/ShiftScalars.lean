@@ -16,7 +16,7 @@ theorem scalarData_value (s : Layout) (w : Tensor (Data s)) (f : ScalarField) :
 
 attribute [local irreducible] Region.Mem
 
-private theorem block_mem (s : Layout) (offset : ℕ) (c : Certificate (Vec width) [R0])
+theorem block_mem (s : Layout) (offset : ℕ) (c : Certificate (Vec width) [R0])
     (w : Tensor (Data s)) (x : Tuple Tensor (Tests s)) (p : Tensor (Vec width)) (ε : Tensor R0)
     (args : (blockArgs s offset width).eval (.cons w x) = .cons p (.cons ε .nil))
     (h : (block s offset c).Mem w x) : c.conclusion.Mem p (.cons ε .nil) := by

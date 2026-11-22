@@ -35,7 +35,7 @@ private def Member.width (r : Member) :=
   (JetSpline.Data g.radialT g.radialX).shape.head! +
     (JetSpline.Data g.polarT g.polarX).shape.head! + (match r with | .axis .. => 2 | _ => 0)
 
-private def header (c : Chart) :=
+def header (c : Chart) :=
   (StepPhase.Data c.stepCells c.stepDegree).shape.head! + 2 + c.parameters
 
 private def common (c : Chart) := header c + (c.originDegree+2)
@@ -117,6 +117,16 @@ private def allFrom (c : Chart) (n offset : Nat) : List Member → Region (Vec n
     ⟨head.shapes ++ tail.shapes, by
       simpa only [List.map_append] using pairMaps (pipeMaps project head.residuals) tail.residuals⟩
 
+/-- The finite radial-phase data occupy the initial coordinates of each field. -/
+def stepPrefix (c : Chart) (w : Slot Γ (Vec n)) : Step Γ (StepPhase.Data c.stepCells c.stepDegree) :=
+  ∑ᵀ (i) over [w[i] as z] => z
+
+def stepArgs (c : Chart) (rs : List Member) :
+    TensorMap [Data c rs,R0] [StepPhase.Data c.stepCells c.stepDegree,R0] :=
+  tensorMap [w,ε] =>
+    letTensor data : StepPhase.Data c.stepCells c.stepDegree := stepPrefix c w;
+    yieldTensors [data,ε]
+
 /-- Reject repeated symmetry orbits by inspecting static labels. Even an empty
 field has to carry valid chart, phase and origin data. -/
 def certificate (c : Chart) (rs : List Member) : Certificate (Data c rs) [R0] where
@@ -132,14 +142,8 @@ def certificate (c : Chart) (rs : List Member) : Certificate (Data c rs) [R0] wh
         if c.wholeOrigin then ε-|1-edge| else ε+1-edge;
       yieldTensors [orbits,den,edge,upper]
     let step := (StepPhase.certificate c.stepCells c.stepDegree).conclusion
-    let project : TensorMap [Data c rs,R0] [StepPhase.Data c.stepCells c.stepDegree,R0] :=
-      tensorMap [w,ε] =>
-        letTensor data : StepPhase.Data c.stepCells c.stepDegree := ∑ᵀ (i) over [w[i] as z] => z;
-        yieldTensors [data,ε]
-    let fields := allFrom c _ (common c) rs
-    ⟨[[],[],[],[]] ++ (step.shapes ++ fields.shapes), by
-      simpa only [List.map_append,List.map_cons,List.map_nil] using
-        pairMaps headerMap (pairMaps (pipeMaps project step.residuals) fields.residuals)⟩
+    let phase : Region (Data c rs) [R0] := ⟨step.shapes,pipeMaps (stepArgs c rs) step.residuals⟩
+    Region.inter ⟨[[],[],[],[]],headerMap⟩ (Region.inter phase (allFrom c _ (common c) rs))
 
 
 /-- The centre and each tangent may use different origin data and keys. -/
@@ -148,7 +152,7 @@ structure FieldSpec where
   whole : Bool
   members : List Member
 
-private def FieldSpec.chart (f : FieldSpec) (c : Chart) : Chart :=
+def FieldSpec.chart (f : FieldSpec) (c : Chart) : Chart :=
   {c with originDegree := f.degree, wholeOrigin := f.whole}
 
 private def FieldSpec.payload (f : FieldSpec) :=
@@ -160,7 +164,7 @@ private def familyWidth (c : Chart) (centre : FieldSpec) (tangent : List FieldSp
 abbrev FamilyData (c : Chart) (centre : FieldSpec) (tangent : List FieldSpec) :=
   Vec (familyWidth c centre tangent)
 
-private def extract (c : Chart) (f : FieldSpec) (offset : Nat) (w : Slot Γ (Vec n)) :
+def extract (c : Chart) (f : FieldSpec) (offset : Nat) (w : Slot Γ (Vec n)) :
     Step Γ (Data (f.chart c) f.members) :=
   let size := header c + f.payload
   ∑ᵀ (i) over [w[j] as z] =>
@@ -197,7 +201,7 @@ def affine (c : Chart) (centre : FieldSpec) (tangent : List FieldSpec) (_k : tan
       letTensor out : Vec 3 := ∑ᵀ (j) over [a[j] as u,b[j] as v] => u+v;
       yieldTensors [out])
 
-private def familyChecks (c : Chart) (n offset : Nat) : List FieldSpec → Region (Vec n) [R0]
+def familyChecks (c : Chart) (n offset : Nat) : List FieldSpec → Region (Vec n) [R0]
   | [] => ⟨[],tensorMap [_w,_ε] => yieldTensors []⟩
   | f :: fs =>
     let checks := (certificate (f.chart c) f.members).conclusion
@@ -205,8 +209,7 @@ private def familyChecks (c : Chart) (n offset : Nat) : List FieldSpec → Regio
     let project : TensorMap [Vec n,R0] [Data (f.chart c) f.members,R0] := tensorMap [w,ε] =>
       letTensor block : Data (f.chart c) f.members := extract c f offset w;
       yieldTensors [block,ε]
-    ⟨checks.shapes ++ tail.shapes, by
-      simpa only [List.map_append] using pairMaps (pipeMaps project checks.residuals) tail.residuals⟩
+    Region.inter ⟨checks.shapes,pipeMaps project checks.residuals⟩ tail
 
 def affineCertificate (c : Chart) (centre : FieldSpec) (tangent : List FieldSpec)
     (_k : tangent.length = c.parameters) : Certificate (FamilyData c centre tangent) [R0] where

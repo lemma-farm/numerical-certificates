@@ -17,10 +17,10 @@ structure Layout where
   shells : Nat
 
 private abbrev k (s : Layout) := s.chart.parameters
-private abbrev refC (s : Layout) := { s.refChart with parameters := 0 }
+abbrev refC (s : Layout) := { s.refChart with parameters := 0 }
 private abbrev family (s : Layout) := FamilyData s.chart s.centre s.tangents
 private abbrev reference (s : Layout) := ProfileField.Data (refC s) s.refMembers
-private abbrev offRef (s : Layout) := scalarWidth + (family s).shape.head!
+abbrev offRef (s : Layout) := scalarWidth + (family s).shape.head!
 abbrev offRadius (s : Layout) := offRef s + (reference s).shape.head!
 abbrev offScale (s : Layout) := offRadius s + k s
 abbrev offStep (s : Layout) := offScale s + k s
