@@ -81,4 +81,4 @@ From this folder, run `lake exe cache get` and `lake build`. Both packages use L
 
 ## DSL translation
 
-The [translation inventory](Translation/README.md) links each implemented block to the relevant numerical conditions and records the remaining connections to the common candidate.
+The [certificate folder](Certificate/) contains the numerical obligations expressed in the DSL. The [auxiliary lemmas](Auxiliary/) support these programs. The [translation inventory](Translation/README.md) links each implemented block to the relevant numerical conditions and records the remaining connections to the common candidate.

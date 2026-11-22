@@ -1,4 +1,4 @@
-import Translation.Scalars
+import Certificate.Scalars
 
 namespace AlpogeBuckmaster.Translation
 open NumericalCertificates
@@ -53,18 +53,6 @@ abbrev ScalarWitness : TensorTy := ⟨.real, [scalarWidth]⟩
 
 private def readField (p : Slot Γ ScalarWitness) (f : ScalarField) : Step Γ R0 :=
   ∑ᵀ () over [p[i] as x] => x * kronecker i (.integer (Int.ofNat f.column))
-
-/-- All weak comparisons use the same universally quantified positive slack.
-For fixed data, a + ε is positive for every ε > 0 exactly when a ≥ 0. -/
-theorem nonnegative_iff_positive_slack (a : ℝ) :
-    0 ≤ a ↔ ∀ ε : ℝ, 0 < ε → 0 < a + ε := by
-  constructor
-  · intro h ε hε
-    exact add_pos_of_nonneg_of_pos h hε
-  · intro h
-    by_contra! hn
-    have := h (-a) (neg_pos.mpr hn)
-    simp at this
 
 private def factor (w : Expr V .real) : Expr V .real :=
   1 / Expr.sqrt (2 * Expr.pi * (2 * Expr.sqrt w))

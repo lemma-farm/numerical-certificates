@@ -1,5 +1,7 @@
+import Auxiliary.FrameWitness
+import Auxiliary.Scalars
 import Claims
-import Translation.ParameterDomain
+import Auxiliary.ParameterDomain
 
 namespace AlpogeBuckmaster.Translation
 open NumericalCertificates Breakdown
@@ -30,5 +32,11 @@ theorem forall_project_iff (d : ExtendedCertificateData k)
   change Set.range _ = d.params at he
   rw [← he]
   exact Set.forall_mem_range.symm
+
+/-- Install the frame decoded from the finite certificate. This discharges the
+frame_unit clause for the updated paper data without a separate matrix hypothesis. -/
+theorem frame_unit_from_witness (d : ExtendedCertificateData k) (w : (Frame.certificate k).witness) :
+    IsUnit ({d with frame := frameMatrix (Frame.decode w.val 0)} : ExtendedCertificateData k).frame :=
+  Frame.decoded_frame_unit w
 
 end AlpogeBuckmaster.Translation

@@ -1,4 +1,4 @@
-import Translation.Scalars
+import Certificate.Scalars
 
 namespace AlpogeBuckmaster.Translation.RealNode
 open NumericalCertificates

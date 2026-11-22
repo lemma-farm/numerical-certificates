@@ -1,5 +1,5 @@
 import Claims
-import Translation.ScalarCertificate
+import Certificate.ScalarCertificate
 
 namespace AlpogeBuckmaster.Translation
 open NumericalCertificates

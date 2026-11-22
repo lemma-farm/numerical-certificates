@@ -1,4 +1,4 @@
-import Translation.RealNode
+import Certificate.RealNode
 
 namespace AlpogeBuckmaster.Translation.JetSpline
 open NumericalCertificates RealNode

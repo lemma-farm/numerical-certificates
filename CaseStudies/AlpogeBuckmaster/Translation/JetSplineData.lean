@@ -1,5 +1,5 @@
 import PaperDefinitions
-import Translation.JetSpline
+import Certificate.JetSpline
 
 namespace AlpogeBuckmaster.Translation.JetSpline
 open NumericalCertificates RealNode Breakdown.CertCell.GivenShape

@@ -1,3 +1,5 @@
+import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
+import Mathlib.Analysis.Calculus.FDeriv.Basic
 import NumericalCertificates.DSL
 import NumericalCertificates.Real
 
@@ -180,5 +182,74 @@ theorem valid_union {P Q : TensorTy} {T : List TensorTy}
   obtain ⟨p, hp⟩ := hc
   obtain ⟨q, hq⟩ := hd
   exact ⟨p, q, fun x => Or.imp (hp x) (hq x)⟩
+
+/-- All weak comparisons use the same universally quantified positive slack.
+For fixed data, a + ε is positive for every ε > 0 exactly when a ≥ 0. -/
+theorem nonnegative_iff_positive_slack (a : ℝ) :
+    0 ≤ a ↔ ∀ ε : ℝ, 0 < ε → 0 < a + ε := by
+  constructor
+  · intro h ε hε
+    exact add_pos_of_nonneg_of_pos h hε
+  · intro h
+    by_contra! hn
+    have := h (-a) (neg_pos.mpr hn)
+    simp at this
+
+noncomputable section
+
+/-- Decode the same entries and orientation used by the DSL contraction. -/
+def frameMatrix (a : Tensor (matrix k k)) : Matrix (Fin k) (Fin k) ℝ :=
+  fun i j => a (pairCoord i j)
+
+/-- A single inverse works at every positive slack. This converts the residual
+used by the indexed certificate into the raw frame invertibility condition. -/
+theorem frame_unit_of_inverse_residual (a b : Tensor (matrix k k))
+    (h : ∀ ε : ℝ, 0 < ε → ∀ i j : Fin k,
+      0 < ε - |((matmul k k k).eval (.cons a (.cons b .nil))).get .here (pairCoord i j)
+        - (if i = j then 1 else 0)|) :
+    IsUnit (frameMatrix a) := by
+  have hab : frameMatrix a * frameMatrix b = 1 := by
+    ext i j
+    have he := h (|((matmul k k k).eval (.cons a (.cons b .nil))).get .here (pairCoord i j)
+        - (if i = j then 1 else 0)|)
+    by_contra hne
+    have ne : ((matmul k k k).eval (.cons a (.cons b .nil))).get .here (pairCoord i j)
+        ≠ (if i = j then 1 else 0) := by
+      simpa [matmul_apply, Matrix.mul_apply, Matrix.one_apply, frameMatrix] using hne
+    simpa using he (abs_pos.mpr (sub_ne_zero.mpr ne)) i j
+  exact .of_mul_eq_one _ hab
+
+/-- The inverse tensor adds no mathematical strength to the paper's condition. -/
+theorem frame_unit_iff (a : Tensor (matrix k k)) :
+    IsUnit (frameMatrix a) ↔ ∃ b : Tensor (matrix k k), ∀ ε : ℝ, 0 < ε → ∀ i j : Fin k,
+      0 < ε - |((matmul k k k).eval (.cons a (.cons b .nil))).get .here (pairCoord i j)
+        - (if i = j then 1 else 0)| := by
+  constructor
+  · intro hu
+    obtain ⟨B,hB⟩ := hu.exists_right_inv
+    let b : Tensor (matrix k k) := fun x => B (x 0) (x 1)
+    have hb (i j : Fin k) : b (pairCoord i j) = B i j := rfl
+    refine ⟨b, fun ε hε i j => ?_⟩
+    have he := congrArg (fun C : Matrix (Fin k) (Fin k) ℝ => C i j) hB
+    have hv : ((matmul k k k).eval (.cons a (.cons b .nil))).get .here (pairCoord i j)
+        = (if i = j then 1 else 0) := by
+      simpa [matmul_apply, Matrix.mul_apply, Matrix.one_apply, frameMatrix, hb] using he
+    simpa [hv] using hε
+  · rintro ⟨b,hb⟩
+    exact frame_unit_of_inverse_residual a b hb
+
+end
+
+/-- The local secant test bounds the exact operator norm used by
+ShiftNumbersBounded, including the total fderiv at exceptional points. -/
+theorem norm_fderiv_of_secants {E F : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [NormedAddCommGroup F] [NormedSpace ℝ F] (f : E → F) (x : E) {δ b : ℝ}
+    (hδ : 0 < δ) (hb : 0 ≤ b)
+    (test : ∀ h : E, ‖h‖ ≤ δ → ‖f (x+h)-f x‖ ≤ b*‖h‖) :
+    ‖fderiv ℝ f x‖ ≤ b := by
+  apply norm_fderiv_le_of_lip' ℝ hb
+  filter_upwards [Metric.ball_mem_nhds x hδ] with y hy
+  have hh : ‖y-x‖ ≤ δ := by simpa [dist_eq_norm] using (show dist y x < δ from hy).le
+  simpa [add_comm x] using test (y-x) hh
 
 end NumericalCertificates

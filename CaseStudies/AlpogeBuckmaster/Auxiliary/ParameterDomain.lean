@@ -1,4 +1,4 @@
-import Translation.Parameters
+import Certificate.Parameters
 import NumericalCertificates.Auxiliary
 
 namespace AlpogeBuckmaster.Translation.Parameters

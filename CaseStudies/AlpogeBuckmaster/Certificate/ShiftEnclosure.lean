@@ -1,6 +1,5 @@
-import Translation.ProfileField
-import Translation.Parameters
-import Mathlib.Analysis.Calculus.FDeriv.Basic
+import Certificate.ProfileField
+import Certificate.Parameters
 
 namespace AlpogeBuckmaster.Translation.ShiftEnclosure
 open NumericalCertificates RealNode ProfileField
@@ -201,17 +200,5 @@ def certificate (s : Layout) : Certificate (Data s) (Tests s) where
       (both (block s scalarWidth (ProfileField.affineCertificate s.chart s.centre s.tangents s.arity))
         (both (block s (offRef s) (ProfileField.certificate (refC s) s.refMembers))
           (both (meshChecks s) ⟨[[],[],[],[]],pointwise s⟩)))
-
-/-- The local secant test bounds the exact operator norm used by
-ShiftNumbersBounded, including the total fderiv at exceptional points. -/
-theorem norm_fderiv_of_secants {E F : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [NormedAddCommGroup F] [NormedSpace ℝ F] (f : E → F) (x : E) {δ b : ℝ}
-    (hδ : 0 < δ) (hb : 0 ≤ b)
-    (test : ∀ h : E, ‖h‖ ≤ δ → ‖f (x+h)-f x‖ ≤ b*‖h‖) :
-    ‖fderiv ℝ f x‖ ≤ b := by
-  apply norm_fderiv_le_of_lip' ℝ hb
-  filter_upwards [Metric.ball_mem_nhds x hδ] with y hy
-  have hh : ‖y-x‖ ≤ δ := by simpa [dist_eq_norm] using (show dist y x < δ from hy).le
-  simpa [add_comm x] using test (y-x) hh
 
 end AlpogeBuckmaster.Translation.ShiftEnclosure

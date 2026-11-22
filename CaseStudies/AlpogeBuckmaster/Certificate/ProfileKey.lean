@@ -1,6 +1,6 @@
-import Translation.JetSpline
-import Translation.StepPhase
-import Translation.ScalarCertificate
+import Certificate.JetSpline
+import Certificate.StepPhase
+import Certificate.ScalarCertificate
 
 namespace AlpogeBuckmaster.Translation.ProfileKey
 open NumericalCertificates RealNode
