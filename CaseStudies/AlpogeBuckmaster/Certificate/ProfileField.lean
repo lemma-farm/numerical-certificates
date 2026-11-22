@@ -10,7 +10,7 @@ structure Chart where
   originDegree : Nat
   wholeOrigin : Bool
 
-private def layout (c : Chart) (g : MeshLayout) : Layout :=
+def layout (c : Chart) (g : MeshLayout) : Layout :=
   ⟨g,c.stepCells,c.stepDegree,c.parameters⟩
 
 inductive Member where
@@ -22,15 +22,15 @@ inductive Member where
 private def Member.grid : Member → MeshLayout
   | .nonaxis g .. | .axis g .. => g
 
-private def Member.label : Member → Int × Int × Int
+def Member.label : Member → Int × Int × Int
   | .nonaxis _ k .. => (k.azimuth,k.timeLabel,k.phaseIndex)
   | .axis _ _ l j .. => (0,l,j)
 
-private def orbit (z : Int × Int × Int) :=
+def orbit (z : Int × Int × Int) :=
   let (a,b,j) := z
   [(a,b,j),(-a,-b,-j),(-a,b-a,j),(a,a-b,-j)]
 
-private def Member.width (r : Member) :=
+def Member.width (r : Member) :=
   let g := r.grid
   (JetSpline.Data g.radialT g.radialX).shape.head! +
     (JetSpline.Data g.polarT g.polarX).shape.head! + (match r with | .axis .. => 2 | _ => 0)
@@ -38,23 +38,25 @@ private def Member.width (r : Member) :=
 def header (c : Chart) :=
   (StepPhase.Data c.stepCells c.stepDegree).shape.head! + 2 + c.parameters
 
-private def common (c : Chart) := header c + (c.originDegree+2)
+def common (c : Chart) := header c + (c.originDegree+2)
 
 /-- The step, chart, base phase, rates and origin polynomial occur once.
 Each representative contributes two jet blocks and, in the axisymmetric
 case, one complex axis coefficient. -/
 abbrev Data (c : Chart) (rs : List Member) := Vec (common c + (rs.map Member.width).sum)
 
-private def Member.localData (c : Chart) (r : Member) :=
+def Member.localSize (c : Chart) (r : Member) : ℕ :=
   match r with
-  | .nonaxis g .. => ProfileKey.Data (layout c g)
-  | .axis g .. => AxisData (layout c g) c.originDegree
+  | .nonaxis g .. => (ProfileKey.Data (layout c g)).shape.head!
+  | .axis g .. => (AxisData (layout c g) c.originDegree).shape.head!
+
+abbrev Member.localData (c : Chart) (r : Member) := Vec (r.localSize c)
 
 /-- For an output coordinate i in [0,N), cut≤N, this is 1 iff i<cut. -/
 def before (i : Expr V .int) (cut N : Nat) : Expr V .int :=
   δ[(i + .integer N - .integer cut) / .integer N]
 
-private def gatherAt (c : Chart) (n stop offset : Nat) (w : Slot Γ (Vec total)) :
+def gatherAt (c : Chart) (n stop offset : Nat) (w : Slot Γ (Vec total)) :
     Step Γ (Vec n) :=
   ∑ᵀ (i) over [w[j] as z] =>
     let h := before i (header c) n
@@ -63,15 +65,9 @@ private def gatherAt (c : Chart) (n stop offset : Nat) (w : Slot Γ (Vec total))
       (1-body)*(.integer (header c) - .integer stop)
     δ[j, i+shift] * z
 
-private def gather (c : Chart) (r : Member) (offset : Nat) (w : Slot Γ (Vec total)) :
+def gather (c : Chart) (r : Member) (offset : Nat) (w : Slot Γ (Vec total)) :
     Step Γ (r.localData c) :=
-  match r with
-  | .nonaxis g .. =>
-    let n := (ProfileKey.Data (layout c g)).shape.head!
-    gatherAt c n n offset w
-  | .axis g .. =>
-    let n := (AxisData (layout c g) c.originDegree).shape.head!
-    gatherAt c n (n-(c.originDegree+2)) offset w
+  gatherAt c (r.localSize c) (header c+r.width) offset w
 
 private abbrev Args (c : Chart) (n : Nat) := [Vec n,Vec c.parameters,R0,Vec 3]
 
@@ -101,12 +97,12 @@ def evaluate (c : Chart) (rs : List Member) :
     TensorMap [Data c rs,Vec c.parameters,R0,Vec 3] [Vec 3] :=
   sumFrom c _ (common c) rs
 
-private def rules (c : Chart) (r : Member) : Certificate (r.localData c) [R0] :=
+def rules (c : Chart) (r : Member) : Certificate (r.localData c) [R0] :=
   match r with
   | .nonaxis g k hm hr hp => nonaxisCertificate (layout c g) k hm hr hp
   | .axis g _ l j ht hx => axisCertificate (layout c g) c.originDegree l j c.wholeOrigin ht hx
 
-private def allFrom (c : Chart) (n offset : Nat) : List Member → Region (Vec n) [R0]
+def allFrom (c : Chart) (n offset : Nat) : List Member → Region (Vec n) [R0]
   | [] => ⟨[],tensorMap [_w,_ε] => yieldTensors []⟩
   | r :: rs =>
     let head := (rules c r).conclusion
@@ -114,8 +110,7 @@ private def allFrom (c : Chart) (n offset : Nat) : List Member → Region (Vec n
     let project : TensorMap [Vec n,R0] [r.localData c,R0] := tensorMap [w,ε] =>
       letTensor block : r.localData c := gather c r offset w;
       yieldTensors [block,ε]
-    ⟨head.shapes ++ tail.shapes, by
-      simpa only [List.map_append] using pairMaps (pipeMaps project head.residuals) tail.residuals⟩
+    Region.inter ⟨head.shapes,pipeMaps project head.residuals⟩ tail
 
 /-- The finite radial-phase data occupy the initial coordinates of each field. -/
 def stepPrefix (c : Chart) (w : Slot Γ (Vec n)) : Step Γ (StepPhase.Data c.stepCells c.stepDegree) :=
