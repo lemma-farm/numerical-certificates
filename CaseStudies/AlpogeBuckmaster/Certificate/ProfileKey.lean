@@ -45,7 +45,7 @@ private abbrev polar (s : Layout) := radial s + radialSize s
 /-- Step data (including chart length), base-phase amplitude and denominator,
 parameter rates, radial jet and polar jet. -/
 abbrev Data (s : Layout) := Vec (polar s + polarSize s)
-private abbrev Prepared (s : Layout) := [Data s,R0,R0,Vec 3,R0,R0,Vec s.parameters,R0]
+abbrev Prepared (s : Layout) := [Data s,R0,R0,Vec 3,R0,R0,Vec s.parameters,R0]
 
 private def slice (w : Slot Γ (Vec m)) (offset : Nat) : Step Γ (Vec n) :=
   ∑ᵀ (i) over [w[h] as z] => δ[h, .integer offset+i] * z
@@ -79,7 +79,7 @@ private def cisR (z : Expr V .real) := Expr.pair (Expr.cos z) (Expr.sin z)
 /-- The base phase is A log(1+s/B), B>0. Its scaled derivative comes from
 the same two parameters. On the axis the normalized plane coordinate is zero. A nonzero azimuth has
 zero weighted components there, while azimuth zero has character one. -/
-private def basePhase (s : Layout) (key : Key) : TensorMap (Prepared s) [R0,R0,R0,C0] :=
+def basePhase (s : Layout) (key : Key) : TensorMap (Prepared s) [R0,R0,R0,C0] :=
   tensorMap [w,_t,_x,y,_r,sq,q,σ] =>
     letTensor amplitude : R0 := entry w (stepSize s);
     letTensor denominator : R0 := entry w (stepSize s+1);

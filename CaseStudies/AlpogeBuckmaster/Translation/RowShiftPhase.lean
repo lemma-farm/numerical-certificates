@@ -2,6 +2,7 @@ import Auxiliary.RowShift
 import Auxiliary.ProfilePhase
 import Auxiliary.ShiftScalars
 import Translation.StepPhaseDerivative
+import Translation.OriginShape
 
 namespace AlpogeBuckmaster.Translation.ShiftEnclosure
 open NumericalCertificates RealNode ProfileField
@@ -56,6 +57,20 @@ def phaseWitnesses (s : Layout) (w : (certificate s).witness) :
   ⟨stepWitness (s.centre.chart s.chart) s.centre.members (centreWitness _ _ _ s.arity (familyWitness s w)),
     stepWitness (refC s) s.refMembers (referenceWitness s w)⟩
 
+/-- The shared candidate determines the shape parameters of the family centre
+and of the independent reference field. -/
+def shapes (s : Layout) (w : (certificate s).witness) :
+    Breakdown.CertCell.GivenShape.ShapeParams × Breakdown.CertCell.GivenShape.ShapeParams :=
+  let centre := centreWitness _ _ _ s.arity (familyWitness s w)
+  ⟨shapeParams (s.centre.chart s.chart) s.centre.members centre.val,
+   shapeParams (refC s) s.refMembers (referenceWitness s w).val⟩
+
+theorem shapes_valid (s : Layout) (w : (certificate s).witness) :
+    Breakdown.CertCell.GivenShape.IsShapeParams (shapes s w).1 ∧
+    Breakdown.CertCell.GivenShape.IsShapeParams (shapes s w).2 :=
+  ⟨shapeParams_valid _ _ (centreWitness _ _ _ s.arity (familyWitness s w)),
+   shapeParams_valid _ _ (referenceWitness s w)⟩
+
 end
 end AlpogeBuckmaster.Translation.ShiftEnclosure
 
@@ -77,6 +92,13 @@ theorem agreesWithPaper (v : (certificate n d).witness) : AgreesWithPaper v :=
 end AlpogeBuckmaster.Translation.StepPhase
 
 namespace AlpogeBuckmaster.Translation.RowShift
+
+/-- Both candidates for the paper's shape parameters are decoded from the
+same packed input as the row certificate and shift inequalities. -/
+theorem shape_parameters (s : Layout n) (w : (certificate s).witness) :
+    let P := ShiftEnclosure.shapes s.shift (shiftWitness s w)
+    Breakdown.CertCell.GivenShape.IsShapeParams P.1 ∧ Breakdown.CertCell.GivenShape.IsShapeParams P.2 :=
+  ShiftEnclosure.shapes_valid s.shift (shiftWitness s w)
 
 /-- The row/shift witness supplies the family and reference phases used in
 the two profile blocks. Their layouts and polynomial budgets may differ. -/
