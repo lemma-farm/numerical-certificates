@@ -21,16 +21,16 @@ def coeffSlot (w : Slot Γ (Data n d)) : Step Γ (Mat (n+2) (d+1)) :=
 private def minR (x y : Expr V .real) := (x+y-|x-y|)/2
 private def maxR (x y : Expr V .real) := (x+y+|x-y|)/2
 
-private def jet (o : Nat) (p : Expr V .int) (x : Expr V .real) : Expr V .real :=
+def jet (o : Nat) (p : Expr V .int) (x : Expr V .real) : Expr V .real :=
   let factor := (List.range o).foldl (fun a k => a * (p - .integer k)) (1 : Expr V .int)
   Expr.toReal factor * x ^ NatExpr.ofInt (p - .integer o)
 
-private def joinDiff (c : Slot Γ (Mat (n+2) (d+1))) (k : Slot Γ (Vec (n+3)))
+def joinDiff (c : Slot Γ (Mat (n+2) (d+1))) (k : Slot Γ (Vec (n+3)))
     (o : Nat) : Step Γ (Vec (n+1)) :=
   ∑ᵀ (i) over [c[j,p] as a, k[h] as x] =>
     δ[h, i+1] * (δ[j, i] - δ[j, i+1]) * a * jet o p x
 
-private def joinCheck (x : Slot Γ (Vec m)) (slack : Slot Γ R0) : Step Γ (Vec m) :=
+def joinCheck (x : Slot Γ (Vec m)) (slack : Slot Γ R0) : Step Γ (Vec m) :=
   ∑ᵀ (i) over [x[i] as v, slack] => slack - |v|
 
 /-- Sufficient conditions for IsStepProfile with positive chart length. -/

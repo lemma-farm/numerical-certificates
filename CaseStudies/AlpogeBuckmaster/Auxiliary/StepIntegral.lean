@@ -197,6 +197,27 @@ theorem evaluate_integral (w : (certificate n d).witness) (s : ℝ) (o : Coord [
     (div_lt_one (add_pos_of_nonneg_of_pos (Real.sqrt_nonneg _) hL)).2 (by linarith)
   exact ⟨hl,le_max_left _ _,max_lt hu ((min_le_right _ _).trans_lt hr)⟩
 
+/-- The second evaluator output sums polynomial increments over the same
+clipped cells and coefficient rows as the first output. -/
+theorem evaluate_increments (w : Tensor (Data n d)) (s : ℝ) (o : Coord []) :
+    ((evaluate n d).eval (.cons w (.cons (scalar s) .nil))).get (.next .here) o =
+      ∑ i : Fin (n+1), ∑ p : Fin (d+1), coefficients n d w (pairCoord i.succ p) *
+        ((clipped n d w s i)^p.val-(lowerKnot n d w i)^p.val) := by
+  rw [evaluate,TensorMap.pipeMaps_eval,integralInputs_eval]
+  change (∑ u : Coord [n+2,d+1], ∑ a : Coord [n+1], ∑ b : Coord [n+1],
+    gate (u 0).val (((a 0).val : ℤ)+1)*coefficients n d w u *
+      ((clipped n d w s (b 0))^((u 1).val : ℤ).toNat - (lowerKnot n d w (a 0))^((u 1).val : ℤ).toNat) *
+      gate (a 0).val (b 0).val) = _
+  simp_rw [sumMatrix,sumVector]
+  change (∑ h : Fin (n+2), ∑ p : Fin (d+1), ∑ i : Fin (n+1), ∑ j : Fin (n+1),
+    gate h.val ((i.val : ℤ)+1)*coefficients n d w (pairCoord h p) *
+      ((clipped n d w s j)^p.val - (lowerKnot n d w i)^p.val) * gate i.val j.val) = _
+  have succ (i : Fin (n+1)) : (i.val : ℤ)+1 = (i.succ.val : ℤ) := by
+    change _ = ((i.val+1 : ℕ) : ℤ); omega
+  simp_rw [succ,gate_fin]
+  rw [Fin.sum_univ_succ]
+  have hz (j : Fin (n+1)) : (0 : Fin (n+2)) ≠ j.succ := (Fin.succ_ne_zero j).symm
+  simp [ite_mul,mul_ite,hz]
 
 end
 end AlpogeBuckmaster.Translation.StepPhase

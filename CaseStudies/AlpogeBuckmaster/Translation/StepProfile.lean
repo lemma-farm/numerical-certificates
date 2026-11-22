@@ -65,6 +65,21 @@ theorem eval_on_cell (w : (certificate n d).witness) (j : Fin (n+2)) (t : ℝ)
   unfold StepProfile.eval
   exact congrArg (fun m => ((decode n d w.val).piece m).eval t) index
 
+/-- The authors' selector stays on the final cell at and above its lower knot. -/
+theorem eval_final_cell (w : (certificate n d).witness) (t : ℝ)
+    (hl : knotTable n d w.val (vecCoord (Fin.last (n+1)).castSucc) ≤ t) :
+    (decode n d w.val).eval t = ((decode n d w.val).piece (n+1)).eval t := by
+  let k := fun i : Fin (n+3) => knotTable n d w.val (vecCoord i)
+  have mono : StrictMono k := (knot_geometry w).2.2.2
+  have index : cellIndex (List.ofFn k) t = n+1 := by
+    unfold cellIndex
+    rw [interior,List.filter_eq_self.mpr ?_,List.length_ofFn]
+    intro x hx
+    obtain ⟨i,rfl⟩ := List.mem_ofFn.mp hx
+    apply decide_eq_true
+    exact (mono.monotone (Fin.castSucc_le_castSucc_iff.mpr (Fin.le_last i.succ))).trans hl
+  exact congrArg (fun m => ((decode n d w.val).piece m).eval t) index
+
 /-- Physical-radius integrals of the paper's decoded polynomial pieces give
 the first DSL output on the witness's own clipped intervals. -/
 theorem evaluate_piece_integrals (w : (certificate n d).witness) (s : ℝ) (o : Coord []) :
