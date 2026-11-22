@@ -39,8 +39,8 @@ private abbrev stepSize (s : Layout) := (StepPhase.Data s.stepCells s.stepDegree
 private abbrev radialSize (s : Layout) := (JetSpline.Data s.radialT s.radialX).shape.head!
 private abbrev polarSize (s : Layout) := (JetSpline.Data s.polarT s.polarX).shape.head!
 private abbrev rates (s : Layout) := stepSize s + 2
-private abbrev radial (s : Layout) := rates s + s.parameters
-private abbrev polar (s : Layout) := radial s + radialSize s
+abbrev radial (s : Layout) := rates s + s.parameters
+abbrev polar (s : Layout) := radial s + radialSize s
 
 /-- Step data (including chart length), base-phase amplitude and denominator,
 parameter rates, radial jet and polar jet. -/
@@ -160,28 +160,24 @@ def evaluate (s : Layout) (key : Key) (_hm : key.azimuth ≠ 0)
     TensorMap [Data s,Vec s.parameters,R0,Vec 3] [C3] :=
   pipeMaps (parts s key) (pipeMaps (reduced key) cartesian)
 
-private def onBlock {width : Nat} (offset : Nat) (c : Certificate (Vec n) [R0]) :
+def onBlock {width : Nat} (offset : Nat) (c : Certificate (Vec n) [R0]) :
     Region (Vec width) [R0] :=
   let project : TensorMap [Vec width,R0] [Vec n,R0] := tensorMap [w,ε] =>
     letTensor block : Vec n := slice w offset;
     yieldTensors [block,ε]
   ⟨c.conclusion.shapes, pipeMaps project c.conclusion.residuals⟩
 
-private def both (a b : Region P T) : Region P T :=
-  ⟨a.shapes ++ b.shapes, by
-    simpa only [List.map_append] using pairMaps a.residuals b.residuals⟩
-
 /-- Conditions used by the evaluator. Each projected subcertificate has the
 same positive-slack premise. The conditional symmetry checks for key orbits
 belong to the assembly of representatives. -/
-private def certificate (s : Layout) : Certificate (Data s) [R0] where
+def coreCertificate (s : Layout) : Certificate (Data s) [R0] where
   premise := ⟨[[]], tensorMap [_w,ε] => yieldTensors [ε]⟩
   conclusion :=
     let den : Region (Data s) [R0] := ⟨[[]], tensorMap [w,_ε] =>
       letTensor b : R0 := entry w (stepSize s+1);
       yieldTensors [b]⟩
-    both den (both (onBlock 0 (StepPhase.certificate s.stepCells s.stepDegree))
-      (both (onBlock (radial s) (JetSpline.mesh s.radialT s.radialX))
+    Region.inter den (Region.inter (onBlock 0 (StepPhase.certificate s.stepCells s.stepDegree))
+      (Region.inter (onBlock (radial s) (JetSpline.mesh s.radialT s.radialX))
         (onBlock (polar s) (JetSpline.mesh s.polarT s.polarX))))
 
 
@@ -194,11 +190,11 @@ private def conjugateRule (t x : JetSpline.Axis) (odd : Bool) : Certificate (Jet
 and phase index vanish. In that case impose the two conjugate reflection rules. -/
 def nonaxisCertificate (s : Layout) (key : Key) (_hm : key.azimuth ≠ 0)
     (_hr : 2 ≤ s.radialT.order) (_hp : 2 ≤ s.polarX.order) : Certificate (Data s) [R0] :=
-  let c := certificate s
+  let c := coreCertificate s
   if 2*key.timeLabel = key.azimuth ∧ key.phaseIndex = 0 then
     let radialRule := onBlock (radial s) (conjugateRule s.radialT s.radialX false)
     let polarRule := onBlock (polar s) (conjugateRule s.polarT s.polarX true)
-    ⟨c.premise, both c.conclusion (both radialRule polarRule)⟩
+    ⟨c.premise, Region.inter c.conclusion (Region.inter radialRule polarRule)⟩
   else c
 
 private abbrev axisOffset (s : Layout) := polar s + polarSize s
@@ -279,8 +275,8 @@ private def streamRules (t x : JetSpline.Axis) (realCoef : Bool) :
       ⟨[[x.cells+1],[t.width,x.cells+1,x.depth],[t.width,x.cells,x.bubbles]],
         JetSpline.reflection t x true false⟩
     let values := JetSpline.startAndReality t x
-    if realCoef then both reflect ⟨[[x.width],[t.width,x.width]],values⟩
-    else both reflect ⟨[[x.width]],pipeMaps values (tensorMap [start,_re] => yieldTensors [start])⟩
+    if realCoef then Region.inter reflect ⟨[[x.width],[t.width,x.width]],values⟩
+    else Region.inter reflect ⟨[[x.width]],pipeMaps values (tensorMap [start,_re] => yieldTensors [start])⟩
 
 /-- The same witness supplies the axis coefficient, origin, phase, meshes and
 both reflected jet tables. Reality is required precisely for a self-negative key. -/
@@ -298,8 +294,8 @@ def axisCertificate (s : Layout) (d : Nat) (timeLabel phaseIndex : Int) (whole :
       letTensor reality : R0 := ∑ᵀ over [im0,ε] =>
         if realCoef then ε-|im0| else ε;
       yieldTensors [edge,upper,reality]⟩
-    both extras (both (onBlock 0 (certificate s))
-      (both (onBlock (radial s) (streamRules s.radialT s.radialX realCoef))
+    Region.inter extras (Region.inter (onBlock 0 (coreCertificate s))
+      (Region.inter (onBlock (radial s) (streamRules s.radialT s.radialX realCoef))
         (onBlock (polar s) (streamRules s.polarT s.polarX realCoef))))
 
 
