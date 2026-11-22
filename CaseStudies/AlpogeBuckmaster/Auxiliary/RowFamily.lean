@@ -72,5 +72,32 @@ theorem checked_block (s : Layout n) (w : (certificate s).witness)
   rw [← hs]
   exact h.2.2
 
+def readScalar (s : Layout n) (w : Tensor (Data s)) (offset : ℕ) : ℝ :=
+  (CellRows.endpoint (.here : Slot [Data s] _) offset).eval (.cons w .nil) (fun a => Fin.elim0 a)
+
+def weightCap (s : Layout n) (w : Tensor (Data s)) := readScalar s w (4*n)
+
+theorem block_weight_bounds (s : Layout n) (w : (certificate s).witness)
+    (pre : List (Block n)) (b : Block n) (tail : List (Block n)) (hs : s.blocks = pre ++ b :: tail) :
+    let weight := readScalar s w.val ((4*n+1)+(pre.map Block.width).sum)
+    0 < weight ∧ weight ≤ weightCap s w.val := by
+  let offset := (4*n+1)+(pre.map Block.width).sum
+  have row (ε : ℝ) (he : 0 < ε) :
+      0 < readScalar s w.val offset ∧ 0 < weightCap s w.val - readScalar s w.val offset + ε := by
+    let x := atSlack s (fun _ => ε)
+    have hp : (certificate s).premise.Mem w.val x := by
+      unfold Region.Mem
+      exact ⟨fun _ => he,trivial⟩
+    have h := checked_block s w pre b tail hs x hp
+    simp only [blockChecks, Region.inter_mem] at h
+    have weights : (weightChecks s offset).Mem w.val x := h.1
+    unfold Region.Mem at weights
+    let o : Coord [] := fun a => Fin.elim0 a
+    have le := weights.2.1 o
+    change 0 < ∑ _ : Coord [], ∑ _ : Coord [], ∑ _ : Coord [],
+      (weightCap s w.val - readScalar s w.val offset + ε) at le
+    exact ⟨weights.1 o,by simpa [Coord] using le⟩
+  exact ⟨(row 1 zero_lt_one).1, sub_nonneg.mp ((nonnegative_iff_positive_slack _).2 (fun ε he => (row ε he).2))⟩
+
 end
 end AlpogeBuckmaster.Translation.RowFamily

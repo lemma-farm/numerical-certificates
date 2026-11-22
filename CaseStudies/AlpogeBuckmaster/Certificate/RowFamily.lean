@@ -60,6 +60,13 @@ def blockArgs (s : Layout n) (b : Block n) (offset : ℕ) :
     letTensor x : CVec b.tests := takePrefix v;
     yieldTensors [a,lo,hi,bottom,top,ε,r,z,x]
 
+def weightChecks (s : Layout n) (offset : ℕ) : Region (Data s) (Tests s) :=
+  ⟨[[],[]],tensorMap [w,ε,_r,_z,_v] =>
+    letTensor weight : R0 := CellRows.endpoint w offset;
+    letTensor cap : R0 := CellRows.endpoint w (4*n);
+    letTensor margin : R0 := ∑ᵀ over [weight,cap,ε] => cap-weight+ε;
+    yieldTensors [weight,margin]⟩
+
 def blockChecks (s : Layout n) (b : Block n) (offset : ℕ) : Region (Data s) (Tests s) :=
   let args := blockArgs s b offset
   let field := CellRows.fieldChecks b.tests b.degree (b.label.1 * (s.azimuthOrder : ℤ)) (s.mesh.cells b.cell).axis
@@ -69,12 +76,7 @@ def blockChecks (s : Layout n) (b : Block n) (offset : ℕ) : Region (Data s) (T
       letTensor realAtZero : R0 := ∑ᵀ over [errorSq,ε] => ε-errorSq;
       yieldTensors [realAtZero]
   let polys := pipeMaps args (pairMaps field (pairMaps (CellRows.gramCheck b.tests b.degree) reality))
-  let weights : TensorMap (Data s :: Tests s) [R0,R0] := tensorMap [w,ε,_r,_z,_v] =>
-    letTensor weight : R0 := CellRows.endpoint w offset;
-    letTensor cap : R0 := CellRows.endpoint w (4*n);
-    letTensor margin : R0 := ∑ᵀ over [weight,cap,ε] => cap-weight+ε;
-    yieldTensors [weight,margin]
-  ⟨[[],[],[],[],[],[],[b.tests],[b.tests],[b.tests],[],[]],pairMaps weights polys⟩
+  (weightChecks s offset).inter ⟨[[],[],[],[],[b.tests],[b.tests],[b.tests],[],[]],polys⟩
 
 def blocksFrom (s : Layout n) (offset : ℕ) : List (Block n) → Region (Data s) (Tests s)
   | [] => ⟨[],tensorMap [_w,_ε,_r,_z,_v] => yieldTensors []⟩
