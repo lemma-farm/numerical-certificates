@@ -1,3 +1,5 @@
+import Mathlib.Algebra.MvPolynomial.Eval
+import Mathlib.Algebra.Polynomial.AlgebraMap
 import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 import Mathlib.Analysis.Calculus.FDeriv.Basic
 import NumericalCertificates.DSL
@@ -70,6 +72,16 @@ private theorem weight_eq (a b : Fin n) : weight a b = if a = b then 1 else 0 :=
   · have h' : a.val ≠ b.val := fun eq => h (Fin.ext eq)
     simp [weight, sub_eq_zero, h, h']
 
+/-- Select a single entry of a real matrix by contracting its two indices.
+The first indicator comes from the summand and the second from a repeated DSL index. -/
+theorem sum_delta_matrix (v : Tensor (matrix m n)) (i : Fin m) (j : Fin n) :
+    (∑ u : Coord [m,n],
+      ((if (↑(u 0).val : ℤ) - i.val = 0 then 1 else 0 : ℤ) : ℝ) * v u *
+      ((if (↑j.val : ℤ) - (u 1).val = 0 then 1 else 0 : ℤ) : ℝ)) = v (pairCoord i j) := by
+  rw [sumMatrix]
+  change (∑ a : Fin m, ∑ b : Fin n, weight a i * v (pairCoord a b) * weight j b) = _
+  simp [weight_eq, mul_ite, ite_mul, Finset.sum_ite_irrel]
+
 theorem matmul_apply (A : Tensor (matrix m k)) (B : Tensor (matrix k n))
     (u : Fin m) (v : Fin n) :
     ((matmul m k n).eval (.cons A (.cons B .nil))).get .here (pairCoord u v) =
@@ -96,6 +108,40 @@ theorem sumVector {n : Nat} {M : Type*} [AddCommMonoid M] (f : Coord [n] → M) 
     ∑ u, f u = ∑ i : Fin n, f (vecCoord i) := ((vecEquiv n).sum_comp f).symm
 
 private def intWeight (x y : ℤ) : ℝ := ((if x - y = 0 then 1 else 0 : ℤ) : ℝ)
+
+/-- Read a real vector at a natural index, extending by zero outside its shape. -/
+def vectorEntry (v : Tensor (vector .real n)) (k : ℕ) : ℝ :=
+  if h : k < n then v (vecCoord ⟨k,h⟩) else 0
+
+/-- Denotation of a contraction that selects a vector entry with `δ[i,k]`. -/
+theorem sum_delta_vector (v : Tensor (vector .real n)) (k : ℕ) :
+    (∑ u : Coord [n], ((if (↑(u 0).val : ℤ) - k = 0 then 1 else 0 : ℤ) : ℝ) * v u) =
+      vectorEntry v k := by
+  by_cases hk : k < n
+  · let j : Fin n := ⟨k,hk⟩
+    rw [sumVector, vectorEntry, dif_pos hk]
+    change (∑ i : Fin n, weight i j * v (vecCoord i)) = v (vecCoord j)
+    simp [weight_eq, ite_mul]
+  · have miss (u : Coord [n]) : ((u 0).val : ℤ) - k ≠ 0 := by
+      have hu : (u 0).val < n := (u 0).isLt
+      omega
+    simp [miss, vectorEntry, hk]
+
+theorem sum_delta_vector_fin (v : Tensor (vector .real n)) (j : Fin n) :
+    (∑ u : Coord [n], ((if (↑(u 0).val : ℤ) - j.val = 0 then 1 else 0 : ℤ) : ℝ) * v u) =
+      v (vecCoord j) := by
+  simpa only [vectorEntry, dif_pos j.isLt] using sum_delta_vector v j.val
+
+/-- Embedding a univariate basis polynomial along one coordinate and evaluating
+at a point gives its ordinary evaluation at that coordinate. -/
+theorem eval_axis_polynomial {R σ : Type*} [CommSemiring R] (point : σ → R)
+    (axis : σ) (p : Polynomial R) :
+    MvPolynomial.eval point (Polynomial.aeval (MvPolynomial.X axis : MvPolynomial σ R) p) =
+      p.eval (point axis) := by
+  change MvPolynomial.aeval point (Polynomial.aeval (MvPolynomial.X axis : MvPolynomial σ R) p) = _
+  simpa only [MvPolynomial.aeval_X] using
+    (Polynomial.aeval_algHom_apply (MvPolynomial.aeval point : MvPolynomial σ R →ₐ[R] R)
+      (MvPolynomial.X axis) p).symm
 
 private theorem intWeight_eq (x y : ℤ) : intWeight x y = if x = y then 1 else 0 := by
   by_cases h : x = y <;> simp [intWeight, h, sub_eq_zero]
