@@ -35,6 +35,10 @@ def unpack (tests d : Nat) : TensorMap (Data tests d :: Tests tests) (Inputs tes
 
 private def monomial (x : Expr V .real) (p : Expr V .int) : Expr V .real := x ^ NatExpr.ofInt p
 
+/-- Derivative of a reference-coordinate power with respect to its physical coordinate. -/
+def monomialDerivative (x width : Expr V .real) (p : Expr V .int) : Expr V .real :=
+  (Expr.toReal p)*monomial x (p-1)*2/width
+
 /-- The value and the two derivatives in the solenoidal condition all use the
 same polynomial. The factor p (or q) kills the derivative of a constant. -/
 def fieldChecks (tests d : Nat) (azimuth : ℤ) (axisCell : Bool) :
@@ -49,8 +53,8 @@ def fieldChecks (tests d : Nat) (azimuth : ℤ) (axisCell : Bool) :
     letTensor div : CVec tests := ∑ᵀ (i) over [a[i,c,p,q],r,u,v,radialWidth,verticalWidth] =>
       let up := monomial u p
       let vq := monomial v q
-      let ur := (Expr.toReal p)*monomial u (p-1)*2/radialWidth
-      let vz := (Expr.toReal q)*monomial v (q-1)*2/verticalWidth
+      let ur := monomialDerivative u radialWidth p
+      let vz := monomialDerivative v verticalWidth q
       let realPart := δ[c,0]*(r*ur+up)*vq + δ[c,2]*r*up*vz
       let imagPart := Expr.toReal (δ[c,1] * Expr.integer azimuth)*up*vq
       a * Expr.pair realPart imagPart;
