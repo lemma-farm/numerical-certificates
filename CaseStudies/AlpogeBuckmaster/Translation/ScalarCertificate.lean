@@ -296,6 +296,23 @@ private def inlineMap {Γ Δ : List TensorTy} (r : Ren Γ Δ) (m : TensorMap Γ 
   | .bind st tail =>
     .bind (renameStep r st) (inlineMap (liftRen r) tail (fun e vs => cont (fun i => e (.next i)) vs))
 
+/-- Compose two typed tensor programs, substituting all intermediate results
+as slots in the same program. -/
+def pipeMaps (first : TensorMap Γ Δ) (second : TensorMap Δ Θ) : TensorMap Γ Θ :=
+  inlineMap (fun i => i) first fun _ refs =>
+    inlineMap (fun i => refs.get i) second fun _ out => .ret out
+
+private def appendSlots (xs : Tuple (Slot Γ) Δ) (ys : Tuple (Slot Γ) Θ) :
+    Tuple (Slot Γ) (Δ ++ Θ) :=
+  match xs with
+  | .nil => ys
+  | .cons x tail => .cons x (appendSlots tail ys)
+
+/-- Evaluate both maps on exactly the same input bindings. -/
+def pairMaps (f : TensorMap Γ Δ) (g : TensorMap Γ Θ) : TensorMap Γ (Δ ++ Θ) :=
+  inlineMap (fun i => i) f fun r xs =>
+    inlineMap r g fun s ys => .ret (appendSlots (renameRefs s xs) ys)
+
 private def collect (r : Ren Γ Δ) (ms : List (TensorMap Γ [R0])) :
     TensorMap Δ ((List.replicate ms.length ([] : Shape)).map fun s => ⟨.real, s⟩) :=
   match ms with

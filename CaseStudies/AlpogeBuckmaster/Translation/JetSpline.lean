@@ -107,6 +107,34 @@ def evaluate (t x : Axis) (dt dx : Nat) :
       ∑ᵀ (i,j) over [c[p,q] as z, tb[i,p] as a, xb[j,q] as b] => z * Expr.toComplex (a*b);
     yieldTensors [result]
 
+/-- Value and first physical derivative of every univariate basis function
+at a common chart coordinate. Sum the increments up to the clamped point and
+include the first left endpoint. At shared knots the increments telescope
+through order a.order. The mesh must satisfy its certificate. -/
+private def pointBasis (a : Axis) (k : Slot Γ (Vec (a.cells+1))) (z : Slot Γ R0) :
+    Step Γ (Mat 2 a.width) :=
+  ∑ᵀ (o,h) over [k[i] as lo, k[j] as hi, z[] as y] =>
+    let u := minUnit ((y-lo)/(hi-lo))
+    let increment := fun order =>
+      basis a order i h lo hi u - (1-kronecker i 0) * basis a order i h lo hi 0
+    kronecker j (i+1) * (kronecker o 0 * increment 0 + kronecker o 1 * increment 1)
+
+/-- Value, radial-chart partial and height-chart partial at the same physical
+chart point, in the chart rectangle. Each spline can have its own mesh. -/
+def firstJet (t x : Axis) (_ht : 1 ≤ t.order) (_hx : 1 ≤ x.order) :
+    TensorMap [Data t x, R0, R0] [⟨.complex,[3]⟩] :=
+  tensorMap [w,u,v] =>
+    letTensor tk : Vec (t.cells+1) := knots t 0 w;
+    letTensor xk : Vec (x.cells+1) := knots x (t.cells+1) w;
+    letTensor tb : Mat 2 t.width := pointBasis t tk u;
+    letTensor xb : Mat 2 x.width := pointBasis x xk v;
+    letTensor c : ⟨.complex,[t.width,x.width]⟩ := coefficients t x w;
+    letTensor values : ⟨.complex,[3]⟩ :=
+      ∑ᵀ (d) over [c[p,q] as v0, tb[i,p] as a, xb[j,q] as b] =>
+        v0 * Expr.toComplex (a*b*(kronecker d 0*kronecker i 0*kronecker j 0 +
+          kronecker d 1*kronecker i 1*kronecker j 0 + kronecker d 2*kronecker i 0*kronecker j 1));
+    yieldTensors [values]
+
 private def modulus (z : Expr V .complex) := Expr.sqrt (z.re^2 + z.im^2)
 
 private def reflected (odd conjugate : Bool) (p : Expr V .int) (z : Expr V .complex) :=
