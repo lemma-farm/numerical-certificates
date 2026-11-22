@@ -11,16 +11,16 @@ abbrev C0 : TensorTy := ⟨.complex, []⟩
 def evaluate (deg : Nat) :
     TensorMap [⟨.complex,[deg+1,deg+1]⟩, R0, R0, R0, R0, R0, R0] [C0] :=
   tensorMap [coef, rLo, rHi, zLo, zHi, r, z] =>
-    letTensor u : R0 := ∑ᵀ () over [r[] as x, rLo[] as l, rHi[] as h] => refCoord x l h;
-    letTensor v : R0 := ∑ᵀ () over [z[] as x, zLo[] as l, zHi[] as h] => refCoord x l h;
+    letTensor u : R0 := ∑ᵀ over [r, rLo, rHi] => refCoord r rLo rHi;
+    letTensor v : R0 := ∑ᵀ over [z, zLo, zHi] => refCoord z zLo zHi;
     letTensor value : C0 :=
-      ∑ᵀ () over [coef[i,j] as a, u[] as x, v[] as y] =>
-        a * Expr.toComplex (x ^ NatExpr.ofInt i) * Expr.toComplex (y ^ NatExpr.ofInt j);
+      ∑ᵀ over [coef[i,j] as a, u, v] =>
+        a * Expr.toComplex (u ^ NatExpr.ofInt i) * Expr.toComplex (v ^ NatExpr.ofInt j);
     yieldTensors [value]
 
 /-- Exact integral of u^n over [-1,1] for nonnegative integer n. -/
 private def moment (n : Expr V .int) : Expr V .real :=
-  2 * Expr.toReal (Expr.delta (n % 2)) / Expr.toReal (n + 1)
+  2 * Expr.toReal (δ[n % 2]) / Expr.toReal (n + 1)
 
 /-- RowValues.testBlockMatrix on a rectangle with increasing endpoints.
 The shape axes of coef are test, vector component, radial degree, vertical degree.
@@ -31,10 +31,10 @@ def testBlockMatrix (tests dr dz : Nat) :
       [⟨.complex,[tests,tests]⟩] :=
   tensorMap [coef, rLo, rHi, zLo, zHi] =>
     letTensor radial : ⟨.real,[dr+1,dr+1]⟩ :=
-      ∑ᵀ (p,q) over [rLo[] as l, rHi[] as h] =>
-        ((h-l)/2) * (((h+l)/2) * moment (p+q) + ((h-l)/2) * moment (p+q+1));
+      ∑ᵀ (p,q) over [rLo, rHi] =>
+        ((rHi-rLo)/2) * (((rHi+rLo)/2) * moment (p+q) + ((rHi-rLo)/2) * moment (p+q+1));
     letTensor vertical : ⟨.real,[dz+1,dz+1]⟩ :=
-      ∑ᵀ (p,q) over [zLo[] as l, zHi[] as h] => ((h-l)/2) * moment (p+q);
+      ∑ᵀ (p,q) over [zLo, zHi] => ((zHi-zLo)/2) * moment (p+q);
     letTensor gram : ⟨.complex,[tests,tests]⟩ :=
       ∑ᵀ (i,j) over [coef[j,c,p,s] as a, coef[i,c,q,t] as b,
         radial[p,q] as u, vertical[s,t] as v] =>

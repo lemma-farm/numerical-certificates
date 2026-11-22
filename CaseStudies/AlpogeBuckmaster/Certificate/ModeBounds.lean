@@ -3,7 +3,7 @@ import Certificate.Scalars
 namespace AlpogeBuckmaster.Translation.ModeBounds
 open NumericalCertificates
 
-private def posPart (v : Expr V .real) := (v + Expr.sqrt (v ^ 2)) / 2
+private def posPart (v : Expr V .real) := (v + |v|) / 2
 private def negPart (v : Expr V .real) := v - posPart v
 private def gain (k r shift : Expr V .real) := (posPart (k-shift)) ^ 2 / r ^ 2
 
@@ -12,20 +12,20 @@ at the same mode, radius and shift. The caller supplies the coefficients of that
 point, after charging where the original condition calls for it. -/
 def pointTest : TensorMap [R0,R0,R0,R0,R0,R0,R0,R0,R0,R0] [R0,R0,R0,R0,R0] :=
   tensorMap [hess, curlGrad, curl, grad, vel, cross, k, r, shift, ε] =>
-    letTensor gain1 : R0 := ∑ᵀ () over [k[] as m, r[] as x] => gain m x 1;
-    letTensor gain2 : R0 := ∑ᵀ () over [k[] as m, r[] as x] => gain m x 2;
+    letTensor gain1 : R0 := ∑ᵀ over [k, r] => gain k r 1;
+    letTensor gain2 : R0 := ∑ᵀ over [k, r] => gain k r 2;
     letTensor curlWithGain : R0 :=
-      ∑ᵀ () over [curl[] as c, curlGrad[] as d, gain1[] as a] => c + d*a;
+      ∑ᵀ over [curl, curlGrad, gain1] => curl + curlGrad*gain1;
     letTensor f1 : R0 :=
-      ∑ᵀ () over [grad[] as g, curlWithGain[] as c, hess[] as h, gain2[] as a, shift[] as t] =>
-        g + 2*negPart c + h*a - t;
-    letTensor f0 : R0 := ∑ᵀ () over [vel[] as v, shift[] as t, gain1[] as a] => v + t*a;
-    letTensor hessLe : R0 := ∑ᵀ () over [hess[] as h, ε[] as e] => e+h;
-    letTensor shiftLe : R0 := ∑ᵀ () over [shift[] as t, ε[] as e] => e+t;
-    letTensor gradLe : R0 := ∑ᵀ () over [f1[] as g, ε[] as e] => e+g;
-    letTensor velLe : R0 := ∑ᵀ () over [f0[] as v, ε[] as e] => e+v;
+      ∑ᵀ over [grad, curlWithGain, hess, gain2, shift] =>
+        grad + 2*negPart curlWithGain + hess*gain2 - shift;
+    letTensor f0 : R0 := ∑ᵀ over [vel, shift, gain1] => vel + shift*gain1;
+    letTensor hessLe : R0 := ∑ᵀ over [hess, ε] => ε+hess;
+    letTensor shiftLe : R0 := ∑ᵀ over [shift, ε] => ε+shift;
+    letTensor gradLe : R0 := ∑ᵀ over [f1, ε] => ε+f1;
+    letTensor velLe : R0 := ∑ᵀ over [f0, ε] => ε+f0;
     letTensor disc : R0 :=
-      ∑ᵀ () over [f1[] as g, f0[] as v, cross[] as c, ε[] as e] => e + (4*g*v - c^2);
+      ∑ᵀ over [f1, f0, cross, ε] => ε + (4*f1*f0 - cross^2);
     yieldTensors [hessLe,shiftLe,gradLe,velLe,disc]
 
 /-- PointCoef.withStretch, including both wave-gradient charges. -/
@@ -33,15 +33,15 @@ def withStretch : TensorMap [R0,R0,R0,R0,R0,R0,R0,R0,R0,R0,R0,R0,R0,R0]
     [R0,R0,R0,R0,R0,R0] :=
   tensorMap [hess, curlGrad, curl, grad, vel, cross, stretch, strain, meanGrad,
       waveGrad, len, curlCharge, gradCharge, velCharge] =>
-    letTensor c : R0 := ∑ᵀ () over [curl[] as a, strain[] as b, curlCharge[] as d] => a-b-d;
+    letTensor c : R0 := ∑ᵀ over [curl, strain, curlCharge] => curl-strain-curlCharge;
     letTensor g : R0 :=
-      ∑ᵀ () over [grad[] as a, stretch[] as s, waveGrad[] as b, len[] as l, gradCharge[] as d] =>
-        a - s/2*b*l - d;
+      ∑ᵀ over [grad, stretch, waveGrad, len, gradCharge] =>
+        grad - stretch/2*waveGrad*len - gradCharge;
     letTensor v : R0 :=
-      ∑ᵀ () over [vel[] as a, stretch[] as s, waveGrad[] as b, len[] as l, velCharge[] as d] =>
-        a - s/2*b/l - d;
+      ∑ᵀ over [vel, stretch, waveGrad, len, velCharge] =>
+        vel - stretch/2*waveGrad/len - velCharge;
     letTensor z : R0 :=
-      ∑ᵀ () over [cross[] as a, stretch[] as s, meanGrad[] as b] => a+s*b;
+      ∑ᵀ over [cross, stretch, meanGrad] => cross+stretch*meanGrad;
     yieldTensors [hess,curlGrad,c,g,v,z]
 
 
@@ -56,17 +56,17 @@ The enclosing mesh must also impose increasing endpoints. -/
 def tailGains (axis : Bool) (Q : Nat) : TensorMap [R0,R0,R0,R0,R0,R0] [R0,R0,R0,R0] :=
   tensorMap [rLo, rHi, zLo, zHi, mode, ε] =>
     letTensor velGain : R0 :=
-      ∑ᵀ () over [rLo[] as l, rHi[] as h, zLo[] as b, zHi[] as t] =>
-        leastEigen axis (Expr.toReal (.integer Q)) l h b t;
+      ∑ᵀ over [rLo, rHi, zLo, zHi] =>
+        leastEigen axis (Expr.toReal (.integer Q)) rLo rHi zLo zHi;
     letTensor baseGain : R0 :=
-      ∑ᵀ () over [rLo[] as l, rHi[] as h, zLo[] as b, zHi[] as t] =>
-        (if axis then 1 else l) * leastEigen axis (Expr.toReal (.integer (Int.ofNat (Q+1)))) l h b t;
+      ∑ᵀ over [rLo, rHi, zLo, zHi] =>
+        (if axis then 1 else rLo) * leastEigen axis (Expr.toReal (.integer (Int.ofNat (Q+1)))) rLo rHi zLo zHi;
     letTensor hessGain : R0 :=
-      ∑ᵀ () over [baseGain[] as g, mode[] as k, rHi[] as h] => g + (posPart (k-2))^2/h;
+      ∑ᵀ over [baseGain, mode, rHi] => baseGain + (posPart (mode-2))^2/rHi;
     letTensor curlGain : R0 :=
-      ∑ᵀ () over [baseGain[] as g, mode[] as k, rHi[] as h] => g + (posPart (k-1))^2/h;
+      ∑ᵀ over [baseGain, mode, rHi] => baseGain + (posPart (mode-1))^2/rHi;
     letTensor tag : R0 :=
-      ∑ᵀ () over [rLo[] as l, ε[] as e] => if axis then e - Expr.sqrt (l^2) else l;
+      ∑ᵀ over [rLo, ε] => if axis then ε - |rLo| else rLo;
     yieldTensors [hessGain,curlGain,velGain,tag]
 
 /-- TailBudget.Holds using the three gains returned above. -/
@@ -74,14 +74,14 @@ def tailBudget : TensorMap [R0,R0,R0,R0,R0,R0,R0,R0,R0,R0,R0,R0,R0,R0] [R0] :=
   tensorMap [hessFloor,curlGradFloor,curlAbsorb,gradAbsorb,velAbsorb,gradPotential,
     velPotential,gradLeak,velLeak,globalLeak,hessGain,curlGain,velGain,ε] =>
     letTensor velCharge : R0 :=
-      ∑ᵀ () over [velAbsorb[] as a, velPotential[] as p, velLeak[] as l] => posPart (a+p+l);
+      ∑ᵀ over [velAbsorb, velPotential, velLeak] => posPart (velAbsorb+velPotential+velLeak);
     letTensor gradCharge : R0 :=
-      ∑ᵀ () over [gradAbsorb[] as g, curlAbsorb[] as a, curlGradFloor[] as f, curlGain[] as c] =>
-        g + 2*posPart (a-f*c);
+      ∑ᵀ over [gradAbsorb, curlAbsorb, curlGradFloor, curlGain] =>
+        gradAbsorb + 2*posPart (curlAbsorb-curlGradFloor*curlGain);
     letTensor margin : R0 :=
-      ∑ᵀ () over [hessFloor[] as h, hessGain[] as g, gradCharge[] as c, gradPotential[] as p,
-        gradLeak[] as l, globalLeak[] as b, velCharge[] as v, velGain[] as lam, ε[] as e] =>
-        h*g - (c+p+l+b+v/lam) + e;
+      ∑ᵀ over [hessFloor, hessGain, gradCharge, gradPotential,
+        gradLeak, globalLeak, velCharge, velGain, ε] =>
+        hessFloor*hessGain - (gradCharge+gradPotential+gradLeak+globalLeak+velCharge/velGain) + ε;
     yieldTensors [margin]
 
 end AlpogeBuckmaster.Translation.ModeBounds

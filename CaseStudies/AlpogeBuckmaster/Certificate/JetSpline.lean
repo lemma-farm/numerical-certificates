@@ -20,16 +20,15 @@ abbrev Data (t x : Axis) :=
   Vec ((t.cells+1) + (x.cells+1) + 2*t.width*x.width)
 
 private def natR (n : Nat) : Expr V .real := .toReal (.integer n)
-private def absR (z : Expr V .real) := Expr.sqrt (z^2)
 
 private def knots (a : Axis) (offset : Nat) (w : Slot Γ (Vec total)) : Step Γ (Vec (a.cells+1)) :=
-  ∑ᵀ (i) over [w[k] as z] => kronecker k (.integer offset + i) * z
+  ∑ᵀ (i) over [w[k] as z] => δ[k, .integer offset + i] * z
 
 private def gaps (a : Axis) (k : Slot Γ (Vec (a.cells+1))) : Step Γ (Vec a.cells) :=
-  ∑ᵀ (i) over [k[j] as z] => (kronecker j (i+1) - kronecker j i) * z
+  ∑ᵀ (i) over [k[j] as z] => (δ[j, i+1] - δ[j, i]) * z
 
 private def endpoint (k : Slot Γ (Vec m)) (i : Nat) (v : Int) (ε : Slot Γ R0) : Step Γ R0 :=
-  ∑ᵀ () over [k[j] as z, ε[] as e] => kronecker j (.integer i) * (e - absR (z - Expr.toReal (.integer v)))
+  ∑ᵀ over [k[j] as z, ε] => δ[j, .integer i] * (ε - |z - Expr.toReal (.integer v)|)
 
 /-- Mesh part of IsJetClass on [0,1] × [-1,1]. Minimum derivative orders
 are enforced by choosing axis orders at least as large as the required ones. -/
@@ -70,27 +69,27 @@ private def basis (a : Axis) (deriv : Nat) (i h : Expr V .int)
     (lo hi u : Expr V .real) : Expr V .real :=
   let w := hi-lo
   sumR a.depth (fun p =>
-    kronecker h (i * .integer a.depth + .integer p) * nodal a.depth p deriv u w +
-    kronecker h ((i+1) * .integer a.depth + .integer p) * nodal a.depth p deriv (1-u) (-w)) +
+    δ[h, i * .integer a.depth + .integer p] * nodal a.depth p deriv u w +
+    δ[h, (i+1) * .integer a.depth + .integer p] * nodal a.depth p deriv (1-u) (-w)) +
   sumR a.bubbles (fun s =>
-    kronecker h (.integer a.nodes + i * .integer a.bubbles + .integer s) *
+    δ[h, .integer a.nodes + i * .integer a.bubbles + .integer s] *
       bubble a.depth s deriv (lo + w*u) lo hi)
 
 /-- Projection of unrestricted tests onto the closed cell coordinate. -/
 private def minUnit (z : Expr V .real) : Expr V .real :=
-  let u := (z + absR z)/2
-  (u + 1 - absR (u-1))/2
+  let u := (z + |z|)/2
+  (u + 1 - |u-1|)/2
 
 private def basisTable (a : Axis) (deriv : Nat) (k : Slot Γ (Vec (a.cells+1))) (s : Slot Γ R0) :
     Step Γ (Mat a.cells a.width) :=
-  ∑ᵀ (i,h) over [k[j] as lo, k[l] as hi, s[] as v] =>
-    kronecker j i * kronecker l (i+1) * basis a deriv i h lo hi (minUnit v)
+  ∑ᵀ (i,h) over [k[j] as lo, k[l] as hi, s] =>
+    δ[j, i] * δ[l, i+1] * basis a deriv i h lo hi (minUnit s)
 
 private def coefficients (t x : Axis) (w : Slot Γ (Data t x)) :
     Step Γ ⟨.complex,[t.width,x.width]⟩ :=
   ∑ᵀ (i,j) over [w[h] as z] =>
     let ix := .integer (t.cells+1+(x.cells+1)) + 2*(i * .integer x.width+j)
-    Expr.pair (kronecker h ix * z) (kronecker h (ix+1) * z)
+    Expr.pair (δ[h, ix] * z) (δ[h, ix+1] * z)
 
 /-- All cell traces of the indicated physical mixed derivative of toSpline.
 Each pair of unrestricted test scalars covers the closed reference square on
@@ -113,11 +112,11 @@ include the first left endpoint. At shared knots the increments telescope
 through order a.order. The mesh must satisfy its certificate. -/
 private def pointBasis (a : Axis) (k : Slot Γ (Vec (a.cells+1))) (z : Slot Γ R0) :
     Step Γ (Mat 2 a.width) :=
-  ∑ᵀ (o,h) over [k[i] as lo, k[j] as hi, z[] as y] =>
-    let u := minUnit ((y-lo)/(hi-lo))
+  ∑ᵀ (o,h) over [k[i] as lo, k[j] as hi, z] =>
+    let u := minUnit ((z-lo)/(hi-lo))
     let increment := fun order =>
-      basis a order i h lo hi u - (1-kronecker i 0) * basis a order i h lo hi 0
-    kronecker j (i+1) * (kronecker o 0 * increment 0 + kronecker o 1 * increment 1)
+      basis a order i h lo hi u - (1-δ[i, 0]) * basis a order i h lo hi 0
+    δ[j, i+1] * (δ[o, 0] * increment 0 + δ[o, 1] * increment 1)
 
 /-- Value, radial-chart partial and height-chart partial at the same physical
 chart point, in the chart rectangle. Each spline can have its own mesh. -/
@@ -131,15 +130,14 @@ def firstJet (t x : Axis) (_ht : 1 ≤ t.order) (_hx : 1 ≤ x.order) :
     letTensor c : ⟨.complex,[t.width,x.width]⟩ := coefficients t x w;
     letTensor values : ⟨.complex,[3]⟩ :=
       ∑ᵀ (d) over [c[p,q] as v0, tb[i,p] as a, xb[j,q] as b] =>
-        v0 * Expr.toComplex (a*b*(kronecker d 0*kronecker i 0*kronecker j 0 +
-          kronecker d 1*kronecker i 1*kronecker j 0 + kronecker d 2*kronecker i 0*kronecker j 1));
+        v0 * Expr.toComplex (a*b*(δ[d, 0]*δ[i, 0]*δ[j, 0] +
+          δ[d, 1]*δ[i, 1]*δ[j, 0] + δ[d, 2]*δ[i, 0]*δ[j, 1]));
     yieldTensors [values]
 
-private def modulus (z : Expr V .complex) := Expr.sqrt (z.re^2 + z.im^2)
 
 private def reflected (odd conjugate : Bool) (p : Expr V .int) (z : Expr V .complex) :=
   let z' := if conjugate then Expr.pair z.re (-z.im) else z
-  let sign : Expr V .complex := 2 * kronecker (p % 2) 0 - 1
+  let sign : Expr V .complex := 2 * δ[p % 2, 0] - 1
   (if odd then -sign else sign) * z'
 
 /-- Reflection about x=0, on both the knots and the shared coefficient table.
@@ -153,20 +151,20 @@ def reflection (t x : Axis) (odd conjugate : Bool) : TensorMap [Data t x, R0]
     letTensor k : Vec (x.cells+1) := knots x (t.cells+1) w;
     letTensor c : ⟨.complex,[t.width,x.width]⟩ := coefficients t x w;
     letTensor symDiff : Vec (x.cells+1) := ∑ᵀ (i) over [k[j] as v] =>
-      (kronecker j i + kronecker j (.integer x.cells-i)) * v;
-    letTensor sym : Vec (x.cells+1) := ∑ᵀ (i) over [symDiff[i] as z, ε[] as e] => e - absR z;
+      (δ[j, i] + δ[j, .integer x.cells-i]) * v;
+    letTensor sym : Vec (x.cells+1) := ∑ᵀ (i) over [symDiff[i] as z, ε] => ε - |z|;
     letTensor nodeDiff : ⟨.complex,[t.width,x.cells+1,x.depth]⟩ :=
       ∑ᵀ (r,i,p) over [c[r,j] as z] =>
-        kronecker j ((.integer x.cells-i) * .integer x.depth+p) * z -
-        kronecker j (i * .integer x.depth+p) * reflected odd conjugate p z;
+        δ[j, (.integer x.cells-i) * .integer x.depth+p] * z -
+        δ[j, i * .integer x.depth+p] * reflected odd conjugate p z;
     letTensor bubbleDiff : ⟨.complex,[t.width,x.cells,x.bubbles]⟩ :=
       ∑ᵀ (r,i,p) over [c[r,j] as z] =>
-        kronecker j (.integer x.nodes + (.integer x.cells-1-i) * .integer x.bubbles+p) * z -
-        kronecker j (.integer x.nodes + i * .integer x.bubbles+p) * reflected odd conjugate p z;
+        δ[j, .integer x.nodes + (.integer x.cells-1-i) * .integer x.bubbles+p] * z -
+        δ[j, .integer x.nodes + i * .integer x.bubbles+p] * reflected odd conjugate p z;
     letTensor nr : ⟨.real,[t.width,x.cells+1,x.depth]⟩ :=
-      ∑ᵀ (r,i,p) over [nodeDiff[r,i,p] as z, ε[] as e] => e - modulus z;
+      ∑ᵀ (r,i,p) over [nodeDiff[r,i,p] as z, ε] => ε - |z|;
     letTensor br : ⟨.real,[t.width,x.cells,x.bubbles]⟩ :=
-      ∑ᵀ (r,i,p) over [bubbleDiff[r,i,p] as z, ε[] as e] => e - modulus z;
+      ∑ᵀ (r,i,p) over [bubbleDiff[r,i,p] as z, ε] => ε - |z|;
     yieldTensors [sym, nr, br]
 
 /-- VanishesAtStart and HasRealCoef are independent conditions. A caller
@@ -174,10 +172,10 @@ selects the outputs required by the symmetry class of its field key. -/
 def startAndReality (t x : Axis) : TensorMap [Data t x, R0] [Vec x.width, Mat t.width x.width] :=
   tensorMap [w,ε] =>
     letTensor c : ⟨.complex,[t.width,x.width]⟩ := coefficients t x w;
-    letTensor start : Vec x.width := ∑ᵀ (j) over [c[i,j] as z, ε[] as e] =>
-      kronecker i 0 * (e-modulus z);
-    letTensor reality : Mat t.width x.width := ∑ᵀ (i,j) over [c[i,j] as z, ε[] as e] =>
-      e-absR z.im;
+    letTensor start : Vec x.width := ∑ᵀ (j) over [c[i,j] as z, ε] =>
+      δ[i, 0] * (ε-|z|);
+    letTensor reality : Mat t.width x.width := ∑ᵀ (i,j) over [c[i,j] as z, ε] =>
+      ε-|z.im|;
     yieldTensors [start, reality]
 
 end AlpogeBuckmaster.Translation.JetSpline

@@ -7,13 +7,12 @@ abbrev Vec (n : Nat) : TensorTy := ⟨.real, [n]⟩
 abbrev Mat (m n : Nat) : TensorTy := ⟨.real, [m,n]⟩
 abbrev Flags (n : Nat) : TensorTy := ⟨.int, [n]⟩
 
-private def absR (x : Expr V .real) : Expr V .real := Expr.sqrt (x ^ 2)
 
 private def symmetry (A : Slot Γ (Mat n n)) (ε : Slot Γ R0) : Step Γ (Mat n n) :=
-  ∑ᵀ (i,j) over [A[i,j] as a, A[j,i] as b, ε[] as e] => e - absR (a - b)
+  ∑ᵀ (i,j) over [A[i,j] as a, A[j,i] as b, ε] => ε - |a - b|
 
 private def nonnegative (A : Slot Γ (Mat n n)) (ε : Slot Γ R0) : Step Γ (Mat n n) :=
-  ∑ᵀ (i,j) over [A[i,j] as a, ε[] as e] => e + a
+  ∑ᵀ (i,j) over [A[i,j] as a, ε] => ε + a
 
 set_option maxRecDepth 8192 in
 /-- Residuals for the eleven fields of PassesRealNodeEnclosure, for a fixed node.
@@ -34,27 +33,27 @@ def residuals (n pos neg : Nat) :
     letTensor remainder : Mat n n :=
       ∑ᵀ (i,j) over [input[i,j] as m, base[i,j] as b, pivots[i] as p,
         pivotValue[i] as v, plusGram[i,j] as g, minusGram[i,j] as h] =>
-        m - kronecker i j * (1 - Expr.toReal (Expr.delta p)) * v - g + h - b;
+        m - δ[i, j] * (1 - Expr.toReal (δ[p])) * v - g + h - b;
     letTensor rowCost : Vec n :=
       ∑ᵀ (i) over [remainder[i,j] as r, E[i,j] as e, F[i,j] as f, weight[j] as w] =>
-        (absR r + e + f) / w;
+        (|r| + e + f) / w;
     letTensor rowBound : Vec n :=
-      ∑ᵀ (i) over [weight[i] as w, rowCost[i] as c, radius[i] as r, ε[] as e] =>
-        e + (r - w * c);
+      ∑ᵀ (i) over [weight[i] as w, rowCost[i] as c, radius[i] as r, ε] =>
+        ε + (r - w * c);
     letTensor lowerDifference : R0 :=
-      ∑ᵀ () over [x[i] as u, x[j] as v, assembled[i,j] as t, input[i,j] as m, E[i,j] as e] =>
-        u * (t - m) * v + absR u * e * absR v;
+      ∑ᵀ over [x[i] as u, x[j] as v, assembled[i,j] as t, input[i,j] as m, E[i,j] as e] =>
+        u * (t - m) * v + |u| * e * |v|;
     letTensor inputLower : R0 :=
-      ∑ᵀ () over [lowerDifference[] as d, ε[] as e] => e + d;
+      ∑ᵀ over [lowerDifference, ε] => ε + lowerDifference;
     letTensor upperDifference : R0 :=
-      ∑ᵀ () over [x[i] as u, x[j] as v, base[i,j] as b, front[i,j] as t,
+      ∑ᵀ over [x[i] as u, x[j] as v, base[i,j] as b, front[i,j] as t,
         pivots[i] as p, radius[i] as r, F[i,j] as f] =>
-        u * (b - kronecker i j * Expr.toReal (Expr.delta p) * r - t) * v + absR u * f * absR v;
+        u * (b - δ[i, j] * Expr.toReal (δ[p]) * r - t) * v + |u| * f * |v|;
     letTensor frontUpper : R0 :=
-      ∑ᵀ () over [upperDifference[] as d, ε[] as e] => e + d;
+      ∑ᵀ over [upperDifference, ε] => ε + upperDifference;
     letTensor slackLe : Vec n :=
       ∑ᵀ (i) over [treeSlack[i] as s, pivotValue[i] as v, radius[i] as r,
-        pivots[i] as p, ε[] as e] => e + (1 - Expr.toReal (Expr.delta p)) * (v - r - s);
+        pivots[i] as p, ε] => ε + (1 - Expr.toReal (δ[p])) * (v - r - s);
     letTensor inputSymm : Mat n n := symmetry input ε;
     letTensor baseSymm : Mat n n := symmetry base ε;
     letTensor eNonneg : Mat n n := nonnegative E ε;

@@ -6,10 +6,24 @@ import NumericalCertificates.Real
 namespace NumericalCertificates
 open Expr
 
+@[simp] theorem Expr.eval_magnitude_int (x : Expr V .int) (env : ∀ {k}, V k → Scalar k) :
+    (|x|).eval env = |((x.eval env : ℤ) : ℝ)| := by
+  change Real.sqrt (((x.eval env : ℤ) : ℝ) ^ 2) = _
+  exact Real.sqrt_sq_eq_abs _
+
+@[simp] theorem Expr.eval_magnitude_real (x : Expr V .real) (env : ∀ {k}, V k → Scalar k) :
+    (|x|).eval env = |(x.eval env : ℝ)| := by
+  exact Real.sqrt_sq_eq_abs _
+
+@[simp] theorem Expr.eval_magnitude_complex (z : Expr V .complex) (env : ∀ {k}, V k → Scalar k) :
+    (|z|).eval env = ‖(z.eval env : ℂ)‖ := by
+  change Real.sqrt ((z.eval env).re ^ 2 + (z.eval env).im ^ 2) = _
+  simp only [Complex.norm_def, Complex.normSq_apply, sq]
+
 abbrev matrix (m n : Nat) : TensorTy := ⟨.real, [m, n]⟩
 abbrev vector (k : Kind) (n : Nat) : TensorTy := ⟨k, [n]⟩
 
-@[deprecated kronecker (since := "2026-11-21")]
+@[deprecated indexEq +typeChanged (since := "2026-11-21")]
 def mask (i j : Expr V .int) : Expr V .real := toReal (delta (i - j))
 
 def cis (x : Expr V .real) : Expr V .complex := pair (cos x) (sin x)
@@ -25,7 +39,7 @@ def sparseToDense (m n nnz : Nat) :=
   tensorMap [rows : vector .int nnz, cols : vector .int nnz, vals : vector .real nnz] → [matrix m n] =>
     letTensor dense : matrix m n :=
       ∑ᵀ (i,j) over [rows[p] as row, cols[p] as col, vals[p] as a] =>
-        a * kronecker row i * kronecker col j;
+        a * δ[row, i] * δ[col, j];
     yieldTensors [dense]
 
 

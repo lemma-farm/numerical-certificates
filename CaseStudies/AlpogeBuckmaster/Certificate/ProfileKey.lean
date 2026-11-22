@@ -45,18 +45,18 @@ abbrev Data (s : Layout) := Vec (polar s + polarSize s)
 private abbrev Prepared (s : Layout) := [Data s,R0,R0,Vec 3,R0,R0,Vec s.parameters,R0]
 
 private def slice (w : Slot Γ (Vec m)) (offset : Nat) : Step Γ (Vec n) :=
-  ∑ᵀ (i) over [w[h] as z] => kronecker h (.integer offset+i) * z
+  ∑ᵀ (i) over [w[h] as z] => δ[h, .integer offset+i] * z
 
 private def entry (w : Slot Γ (Vec m)) (i : Nat) : Step Γ R0 :=
-  ∑ᵀ () over [w[h] as z] => kronecker h (.integer i) * z
+  ∑ᵀ over [w[h] as z] => δ[h, .integer i] * z
 
 private def prepare (s : Layout) : TensorMap [Data s,Vec s.parameters,R0,Vec 3] (Prepared s) :=
   tensorMap [w,q,σ,y] =>
     letTensor L : R0 := entry w 0;
-    letTensor sq : R0 := ∑ᵀ () over [y[i] as z] => z^2;
-    letTensor r : R0 := ∑ᵀ () over [sq[] as z] => Expr.sqrt z;
-    letTensor t : R0 := ∑ᵀ () over [r[] as z,L[] as l] => z/(z+l);
-    letTensor x : R0 := ∑ᵀ () over [y[i] as z,r[] as v] => kronecker i 2*z/v;
+    letTensor sq : R0 := ∑ᵀ over [y[i] as z] => z^2;
+    letTensor r : R0 := ∑ᵀ over [sq] => Expr.sqrt sq;
+    letTensor t : R0 := ∑ᵀ over [r,L] => r/(r+L);
+    letTensor x : R0 := ∑ᵀ over [y[i] as z,r] => δ[i, 2]*z/r;
     yieldTensors [w,t,x,y,r,sq,q,σ]
 
 private def jetInputs (s : Layout) (offset width : Nat) :
@@ -81,25 +81,25 @@ private def basePhase (s : Layout) (key : Key) : TensorMap (Prepared s) [R0,R0,R
     letTensor amplitude : R0 := entry w (stepSize s);
     letTensor denominator : R0 := entry w (stepSize s+1);
     letTensor rate : Vec s.parameters := slice w (rates s);
-    letTensor drift : R0 := ∑ᵀ () over [rate[i] as a,q[i] as b] => a*b;
-    letTensor phase : R0 := ∑ᵀ () over [amplitude[] as a,denominator[] as b,sq[] as z] =>
-      a * Expr.log (1+z/b);
-    letTensor slope : R0 := ∑ᵀ () over [amplitude[] as a,denominator[] as b,sq[] as z] =>
-      2*a*z/(b+z);
-    letTensor plane : C0 := ∑ᵀ () over [y[i] as z] => Expr.pair (kronecker i 0*z) (kronecker i 1*z);
-    letTensor character : C0 := ∑ᵀ () over [plane[] as z,σ[] as time] =>
-      let h := Expr.sqrt (z.re^2 + z.im^2)
-      let u := Expr.pair (z.re/h) (z.im/h)
+    letTensor drift : R0 := ∑ᵀ over [rate[i] as a,q[i] as b] => a*b;
+    letTensor phase : R0 := ∑ᵀ over [amplitude,denominator,sq] =>
+      amplitude * Expr.log (1+sq/denominator);
+    letTensor slope : R0 := ∑ᵀ over [amplitude,denominator,sq] =>
+      2*amplitude*sq/(denominator+sq);
+    letTensor plane : C0 := ∑ᵀ over [y[i] as z] => Expr.pair (δ[i, 0]*z) (δ[i, 1]*z);
+    letTensor character : C0 := ∑ᵀ over [plane,σ] =>
+      let h := |plane|
+      let u := Expr.pair (plane.re/h) (plane.im/h)
       let v := if key.azimuth < 0 then Expr.pair u.re (-u.im) else u
-      v ^ (19*key.azimuth.natAbs) * cisR (2*Expr.pi*Expr.toReal (.integer (2*key.timeLabel-key.azimuth))*time);
+      v ^ (19*key.azimuth.natAbs) * cisR (2*Expr.pi*Expr.toReal (.integer (2*key.timeLabel-key.azimuth))*σ);
     yieldTensors [phase,slope,drift,character]
 
 private def moved (key : Key) : TensorMap [R0,R0,R0,R0,R0,C0] [C0,R0] :=
   tensorMap [step,stepSlope,base,baseSlope,drift,character] =>
-    letTensor phase : C0 := ∑ᵀ () over [step[] as z,base[] as b,drift[] as a,character[] as c] =>
-      c * cisR (Expr.toReal (.integer key.phaseIndex)*(b+a*z));
-    letTensor slope : R0 := ∑ᵀ () over [stepSlope[] as z,baseSlope[] as b,drift[] as a] =>
-      Expr.toReal (.integer key.phaseIndex)*(b+a*z);
+    letTensor phase : C0 := ∑ᵀ over [step,base,drift,character] =>
+      character * cisR (Expr.toReal (.integer key.phaseIndex)*(base+drift*step));
+    letTensor slope : R0 := ∑ᵀ over [stepSlope,baseSlope,drift] =>
+      Expr.toReal (.integer key.phaseIndex)*(baseSlope+drift*stepSlope);
     yieldTensors [phase,slope]
 
 private def weight (key : Key) (t : Expr V .real) :=
@@ -115,28 +115,28 @@ private abbrev Parts := [C3,C3,C0,R0,R0,R0,Vec 3,R0]
 private abbrev Components := [C0,C0,C0,C0,R0,Vec 3,R0]
 private def reduced (key : Key) : TensorMap Parts Components :=
   tensorMap [rad,pol,phase,slope,t,x,y,r] =>
-    letTensor ur : C0 := ∑ᵀ () over [rad[j] as z,t[] as u,x[] as v] =>
-      z * Expr.toComplex (kronecker j 0 * weight key u * (polarFactor v)^2);
-    letTensor up : C0 := ∑ᵀ () over [pol[j] as z,t[] as u,x[] as v] =>
-      z * Expr.toComplex (kronecker j 0 * weight key u * (polarFactor v)^2);
-    letTensor rt : C0 := ∑ᵀ () over [rad[j] as z,t[] as u,x[] as v] =>
-      z * Expr.toComplex (u*(1-u)*(polarFactor v)^2 *
-        (kronecker j 0 * weightDeriv key u + kronecker j 1 * weight key u));
-    letTensor px : C0 := ∑ᵀ () over [pol[j] as z,t[] as u,x[] as v] =>
-      z * Expr.toComplex (weight key u *
-        (kronecker j 2 * (polarFactor v)^3 - kronecker j 0 * 6*v*(polarFactor v)^2));
-    letTensor az : C0 := ∑ᵀ () over [rt[] as a,ur[] as b,slope[] as h,px[] as c] =>
-      Expr.pair 0 (1 / Expr.toReal (.integer (19*key.azimuth))) * (a + Expr.pair 2 h * b - c);
+    letTensor ur : C0 := ∑ᵀ over [rad[j] as z,t,x] =>
+      z * Expr.toComplex (δ[j, 0] * weight key t * (polarFactor x)^2);
+    letTensor up : C0 := ∑ᵀ over [pol[j] as z,t,x] =>
+      z * Expr.toComplex (δ[j, 0] * weight key t * (polarFactor x)^2);
+    letTensor rt : C0 := ∑ᵀ over [rad[j] as z,t,x] =>
+      z * Expr.toComplex (t*(1-t)*(polarFactor x)^2 *
+        (δ[j, 0] * weightDeriv key t + δ[j, 1] * weight key t));
+    letTensor px : C0 := ∑ᵀ over [pol[j] as z,t,x] =>
+      z * Expr.toComplex (weight key t *
+        (δ[j, 2] * (polarFactor x)^3 - δ[j, 0] * 6*x*(polarFactor x)^2));
+    letTensor az : C0 := ∑ᵀ over [rt,ur,slope,px] =>
+      Expr.pair 0 (1 / Expr.toReal (.integer (19*key.azimuth))) * (rt + Expr.pair 2 slope * ur - px);
     yieldTensors [ur,up,az,phase,x,y,r]
 
 private def cartesian : TensorMap Components [C3] :=
   tensorMap [ur,up,az,phase,x,y,r] =>
     letTensor cart : C3 :=
-      ∑ᵀ (i) over [phase[] as f,ur[] as a,up[] as b,az[] as c,y[j] as z,x[] as v,r[] as radius] =>
-        f * (a * Expr.toComplex (kronecker i j*z/radius) +
-          b * Expr.toComplex ((1-kronecker i 2)*kronecker i j*v*z/radius -
-            kronecker i 2*kronecker j 0*(1-v^2)) +
-          c * Expr.toComplex ((kronecker i 1*kronecker j 0 - kronecker i 0*kronecker j 1)*z/radius));
+      ∑ᵀ (i) over [phase,ur,up,az,y[j] as z,x,r] =>
+        phase * (ur * Expr.toComplex (δ[i, j]*z/r) +
+          up * Expr.toComplex ((1-δ[i, 2])*δ[i, j]*x*z/r -
+            δ[i, 2]*δ[j, 0]*(1-x^2)) +
+          az * Expr.toComplex ((δ[i, 1]*δ[j, 0] - δ[i, 0]*δ[j, 1])*z/r));
     yieldTensors [cart]
 
 /-- Both jet blocks, the moved key phase and the chart coordinates, computed once. -/
@@ -218,38 +218,38 @@ private def origin (s : Layout) (d : Nat) (whole : Bool) :
   tensorMap [w,t] =>
     letTensor re0 : R0 := entry w (axisOffset s);
     letTensor im0 : R0 := entry w (axisOffset s+1);
-    letTensor axis : C0 := ∑ᵀ () over [re0[] as a,im0[] as b] => Expr.pair a b;
+    letTensor axis : C0 := ∑ᵀ over [re0,im0] => Expr.pair re0 im0;
     letTensor edge : R0 := entry w (axisOffset s+2);
     letTensor coef : Vec (d+1) := slice w (axisOffset s+3);
-    letTensor v : R0 := ∑ᵀ () over [t[] as u,edge[] as e] =>
-      if whole then u else (u+e-Expr.sqrt ((u-e)^2))/2;
-    letTensor q : R0 := ∑ᵀ () over [coef[j] as c,v[] as z] => c*z^(NatExpr.ofInt j);
-    letTensor dq : R0 := ∑ᵀ () over [coef[j] as c,v[] as z] =>
-      c*Expr.toReal j*z^(NatExpr.ofInt (j-1));
+    letTensor v : R0 := ∑ᵀ over [t,edge] =>
+      if whole then t else (t+edge-|t-edge|)/2;
+    letTensor q : R0 := ∑ᵀ over [coef[j] as c,v] => c*v^(NatExpr.ofInt j);
+    letTensor dq : R0 := ∑ᵀ over [coef[j] as c,v] =>
+      c*Expr.toReal j*v^(NatExpr.ofInt (j-1));
     letTensor q0 : R0 := entry coef 0;
-    letTensor g : R0 := ∑ᵀ () over [v[] as z,edge[] as e,q[] as p,q0[] as a] =>
-      if whole then 1+z*p else 1+e^3*a+(z-e)^3*p;
-    letTensor dg : R0 := ∑ᵀ () over [v[] as z,edge[] as e,q[] as p,dq[] as h] =>
-      if whole then p+z*h else 3*(z-e)^2*p+(z-e)^3*h;
+    letTensor g : R0 := ∑ᵀ over [v,edge,q,q0] =>
+      if whole then 1+v*q else 1+edge^3*q0+(v-edge)^3*q;
+    letTensor dg : R0 := ∑ᵀ over [v,edge,q,dq] =>
+      if whole then q+v*dq else 3*(v-edge)^2*q+(v-edge)^3*dq;
     yieldTensors [axis,g,dg]
 
 private def streamReduced (high : Nat) : TensorMap (Parts ++ [C0,R0,R0]) Components :=
   tensorMap [stream,swirl,phase,slope,t,x,y,r,axis,g,dg] =>
-    letTensor f : C0 := ∑ᵀ () over [stream[j] as z,axis[] as a,g[] as b,x[] as v] =>
-      kronecker j 0 * (z + a * Expr.toComplex (b*v));
-    letTensor ft : C0 := ∑ᵀ () over [stream[j] as z,axis[] as a,dg[] as b,x[] as v] =>
-      kronecker j 1 * (z + a * Expr.toComplex (b*v));
-    letTensor fx : C0 := ∑ᵀ () over [stream[j] as z,axis[] as a,g[] as b] =>
-      kronecker j 2 * (z + a * Expr.toComplex b);
-    letTensor p : R0 := ∑ᵀ () over [t[] as u] => u*(1-u)^(high+1);
-    letTensor dp : R0 := ∑ᵀ () over [t[] as u] =>
-      (1-u)^(high+1)-Expr.toReal (.integer (high+1))*u*(1-u)^high;
-    letTensor ur : C0 := ∑ᵀ () over [p[] as b,x[] as v,f[] as z,fx[] as zx] =>
-      Expr.toComplex b * (Expr.toComplex (2*v) * z - Expr.toComplex (polarFactor v) * zx);
-    letTensor up : C0 := ∑ᵀ () over [p[] as b,dp[] as db,t[] as u,f[] as z,ft[] as zt,slope[] as h] =>
-      -(Expr.toComplex (u*(1-u))*(Expr.toComplex db*z + Expr.toComplex b*zt) +
-        Expr.pair 2 h * Expr.toComplex b * z);
-    letTensor az : C0 := ∑ᵀ () over [swirl[j] as z,p[] as b] => kronecker j 0*Expr.toComplex b*z;
+    letTensor f : C0 := ∑ᵀ over [stream[j] as z,axis,g,x] =>
+      δ[j, 0] * (z + axis * Expr.toComplex (g*x));
+    letTensor ft : C0 := ∑ᵀ over [stream[j] as z,axis,dg,x] =>
+      δ[j, 1] * (z + axis * Expr.toComplex (dg*x));
+    letTensor fx : C0 := ∑ᵀ over [stream[j] as z,axis,g] =>
+      δ[j, 2] * (z + axis * Expr.toComplex g);
+    letTensor p : R0 := ∑ᵀ over [t] => t*(1-t)^(high+1);
+    letTensor dp : R0 := ∑ᵀ over [t] =>
+      (1-t)^(high+1)-Expr.toReal (.integer (high+1))*t*(1-t)^high;
+    letTensor ur : C0 := ∑ᵀ over [p,x,f,fx] =>
+      Expr.toComplex p * (Expr.toComplex (2*x) * f - Expr.toComplex (polarFactor x) * fx);
+    letTensor up : C0 := ∑ᵀ over [p,dp,t,f,ft,slope] =>
+      -(Expr.toComplex (t*(1-t))*(Expr.toComplex dp*f + Expr.toComplex p*ft) +
+        Expr.pair 2 slope * Expr.toComplex p * f);
+    letTensor az : C0 := ∑ᵀ over [swirl[j] as z,p] => δ[j, 0]*Expr.toComplex p*z;
     yieldTensors [ur,up,az,phase,x,y,r]
 
 /-- Axisymmetric branch with stream and swirl amplitudes. Both the scalar
@@ -289,11 +289,11 @@ def axisCertificate (s : Layout) (d : Nat) (timeLabel phaseIndex : Int) (whole :
     let realCoef := decide (timeLabel = 0 ∧ phaseIndex = 0)
     let extras : Region (AxisData s d) [R0] := ⟨[[],[],[]],tensorMap [w,ε] =>
       letTensor edge : R0 := entry w (axisOffset s+2);
-      letTensor upper : R0 := ∑ᵀ () over [edge[] as e,ε[] as slack] =>
-        if whole then slack-Expr.sqrt ((1-e)^2) else slack+1-e;
+      letTensor upper : R0 := ∑ᵀ over [edge,ε] =>
+        if whole then ε-|1-edge| else ε+1-edge;
       letTensor im0 : R0 := entry w (axisOffset s+1);
-      letTensor reality : R0 := ∑ᵀ () over [im0[] as z,ε[] as slack] =>
-        if realCoef then slack-Expr.sqrt (z^2) else slack;
+      letTensor reality : R0 := ∑ᵀ over [im0,ε] =>
+        if realCoef then ε-|im0| else ε;
       yieldTensors [edge,upper,reality]⟩
     both extras (both (onBlock 0 (certificate s))
       (both (onBlock (radial s) (streamRules s.radialT s.radialX realCoef))
@@ -315,11 +315,11 @@ def nonaxisOrbit (s : Layout) (key : Key) (hm : key.azimuth ≠ 0)
   else
     let flip : TensorMap [Data s,Vec s.parameters,R0,Vec 3] [Data s,Vec s.parameters,R0,Vec 3] :=
       tensorMap [w,q,σ,y] =>
-        letTensor rot : Vec 3 := ∑ᵀ (j) over [y[j] as z] => (2*kronecker j 0-1)*z;
+        letTensor rot : Vec 3 := ∑ᵀ (j) over [y[j] as z] => (2*δ[j, 0]-1)*z;
         yieldTensors [w,q,σ,rot]
     pipeMaps (pairMaps value (pipeMaps flip value)) (tensorMap [a,b] =>
       letTensor out : Vec 3 := ∑ᵀ (j) over [a[j] as u,b[j] as v] =>
-        2*(u.re + (2*kronecker j 0-1)*v.re);
+        2*(u.re + (2*δ[j, 0]-1)*v.re);
       yieldTensors [out])
 
 /-- Flipping an axisymmetric key fixes the label. Count its conjugate once

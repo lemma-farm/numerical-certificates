@@ -52,7 +52,7 @@ abbrev scalarWidth := ScalarField.rowWeightMax.column + 1
 abbrev ScalarWitness : TensorTy := ⟨.real, [scalarWidth]⟩
 
 private def readField (p : Slot Γ ScalarWitness) (f : ScalarField) : Step Γ R0 :=
-  ∑ᵀ () over [p[i] as x] => x * kronecker i (.integer (Int.ofNat f.column))
+  ∑ᵀ over [p[i] as x] => x * δ[i, .integer (Int.ofNat f.column)]
 
 private def factor (w : Expr V .real) : Expr V .real :=
   1 / Expr.sqrt (2 * Expr.pi * (2 * Expr.sqrt w))
@@ -65,7 +65,7 @@ private def positiveField (f : ScalarField) : TensorMap [ScalarWitness, R0] [R0]
 private def nonnegativeField (f : ScalarField) : TensorMap [ScalarWitness, R0] [R0] :=
   tensorMap [p, ε] =>
     letTensor value : R0 := readField p f;
-    letTensor margin : R0 := ∑ᵀ () over [value[] as v, ε[] as e] => v + e;
+    letTensor margin : R0 := ∑ᵀ over [value, ε] => value + ε;
     yieldTensors [margin]
 
 private def weightLe : TensorMap [ScalarWitness, R0] [R0] :=
@@ -73,8 +73,8 @@ private def weightLe : TensorMap [ScalarWitness, R0] [R0] :=
     letTensor weight : R0 := readField p .weight;
     letTensor weightMax : R0 := readField p .weightMax;
     letTensor residual : R0 :=
-      ∑ᵀ () over [weight[] as a, weightMax[] as b, ε[] as slack] =>
-        (b - a) + slack;
+      ∑ᵀ over [weight, weightMax, ε] =>
+        (weightMax - weight) + ε;
     yieldTensors [residual]
 
 private def transferLt : TensorMap [ScalarWitness, R0] [R0] :=
@@ -83,8 +83,8 @@ private def transferLt : TensorMap [ScalarWitness, R0] [R0] :=
     letTensor rowBound : R0 := readField p .rowBound;
     letTensor gapSize : R0 := readField p .gapSize;
     letTensor residual : R0 :=
-      ∑ᵀ () over [coerciveL2[] as a, rowBound[] as b, gapSize[] as c] =>
-        1 - (a + b) * c;
+      ∑ᵀ over [coerciveL2, rowBound, gapSize] =>
+        1 - (coerciveL2 + rowBound) * gapSize;
     yieldTensors [residual]
 
 private def totalGe : TensorMap [ScalarWitness, R0] [R0] :=
@@ -94,8 +94,8 @@ private def totalGe : TensorMap [ScalarWitness, R0] [R0] :=
     letTensor gapSize : R0 := readField p .gapSize;
     letTensor coerciveTotal : R0 := readField p .coerciveTotal;
     letTensor residual : R0 :=
-      ∑ᵀ () over [coerciveL2[] as a, rowBound[] as b, gapSize[] as c, coerciveTotal[] as d, ε[] as slack] =>
-        ((1 - (a + b) * c) * d - (a + b)) + slack;
+      ∑ᵀ over [coerciveL2, rowBound, gapSize, coerciveTotal, ε] =>
+        ((1 - (coerciveL2 + rowBound) * gapSize) * coerciveTotal - (coerciveL2 + rowBound)) + ε;
     yieldTensors [residual]
 
 private def formGe : TensorMap [ScalarWitness, R0] [R0] :=
@@ -104,8 +104,8 @@ private def formGe : TensorMap [ScalarWitness, R0] [R0] :=
     letTensor formShift : R0 := readField p .formShift;
     letTensor formBound : R0 := readField p .formBound;
     letTensor residual : R0 :=
-      ∑ᵀ () over [modelFormBound[] as a, formShift[] as b, formBound[] as c, ε[] as slack] =>
-        (c - (a + b)) + slack;
+      ∑ᵀ over [modelFormBound, formShift, formBound, ε] =>
+        (formBound - (modelFormBound + formShift)) + ε;
     yieldTensors [residual]
 
 private def stiffInclusion : TensorMap [ScalarWitness, R0] [R0] :=
@@ -116,8 +116,8 @@ private def stiffInclusion : TensorMap [ScalarWitness, R0] [R0] :=
     letTensor stiffOffset : R0 := readField p .stiffOffset;
     letTensor stiffRadius : R0 := readField p .stiffRadius;
     letTensor residual : R0 :=
-      ∑ᵀ () over [sizeBound[] as a, stiffNorm[] as b, multiplierWeight[] as c, stiffOffset[] as d, stiffRadius[] as e, ε[] as slack] =>
-        (e - (2 * a * b / c + d)) + slack;
+      ∑ᵀ over [sizeBound, stiffNorm, multiplierWeight, stiffOffset, stiffRadius, ε] =>
+        (stiffRadius - (2 * sizeBound * stiffNorm / multiplierWeight + stiffOffset)) + ε;
     yieldTensors [residual]
 
 private def smallFirst : TensorMap [ScalarWitness, R0] [R0] :=
@@ -126,8 +126,8 @@ private def smallFirst : TensorMap [ScalarWitness, R0] [R0] :=
     letTensor weight : R0 := readField p .weight;
     letTensor supBound : R0 := readField p .supBound;
     letTensor residual : R0 :=
-      ∑ᵀ () over [coerciveTotal[] as a, weight[] as b, supBound[] as c] =>
-        1 - 2 * a * factor b * c;
+      ∑ᵀ over [coerciveTotal, weight, supBound] =>
+        1 - 2 * coerciveTotal * factor weight * supBound;
     yieldTensors [residual]
 
 private def smallSecond : TensorMap [ScalarWitness, R0] [R0] :=
@@ -142,8 +142,8 @@ private def smallSecond : TensorMap [ScalarWitness, R0] [R0] :=
     letTensor coerciveTotal : R0 := readField p .coerciveTotal;
     letTensor supBound : R0 := readField p .supBound;
     letTensor residual : R0 :=
-      ∑ᵀ () over [sizeBound[] as a, weight[] as b, periodMax[] as c, twist[] as d, formBound[] as e, actuatorBound[] as f, multiplierWeight[] as g, coerciveTotal[] as h, supBound[] as i, ε[] as slack] =>
-        (i ^ 2 - 4 * a ^ 2 * ((1 / b + 2 * (c / d) * e) + 2 * (c / d) * (f / g) + 2 * (c / d) / h)) + slack;
+      ∑ᵀ over [sizeBound, weight, periodMax, twist, formBound, actuatorBound, multiplierWeight, coerciveTotal, supBound, ε] =>
+        (supBound ^ 2 - 4 * sizeBound ^ 2 * ((1 / weight + 2 * (periodMax / twist) * formBound) + 2 * (periodMax / twist) * (actuatorBound / multiplierWeight) + 2 * (periodMax / twist) / coerciveTotal)) + ε;
     yieldTensors [residual]
 
 private def smallThird : TensorMap [ScalarWitness, R0] [R0] :=
@@ -158,8 +158,8 @@ private def smallThird : TensorMap [ScalarWitness, R0] [R0] :=
     letTensor defectMax : R0 := readField p .defectMax;
     letTensor supBound : R0 := readField p .supBound;
     letTensor residual : R0 :=
-      ∑ᵀ () over [sizeBound[] as a, weight[] as b, periodMax[] as c, twist[] as d, formBound[] as e, actuatorBound[] as f, multiplierWeight[] as g, defectMax[] as h, supBound[] as i, ε[] as slack] =>
-        (i ^ 2 - (4 * (1 / b + 2 * (c / d) * e) * a ^ 2 + 4 * (c / d) * a * (h + 2 * factor b * a * i + 2 * (f / g) * a))) + slack;
+      ∑ᵀ over [sizeBound, weight, periodMax, twist, formBound, actuatorBound, multiplierWeight, defectMax, supBound, ε] =>
+        (supBound ^ 2 - (4 * (1 / weight + 2 * (periodMax / twist) * formBound) * sizeBound ^ 2 + 4 * (periodMax / twist) * sizeBound * (defectMax + 2 * factor weight * sizeBound * supBound + 2 * (actuatorBound / multiplierWeight) * sizeBound))) + ε;
     yieldTensors [residual]
 
 private def coerciveL2Ge : TensorMap [ScalarWitness, R0] [R0] :=
@@ -172,8 +172,8 @@ private def coerciveL2Ge : TensorMap [ScalarWitness, R0] [R0] :=
     letTensor ratio : R0 := readField p .ratio;
     letTensor cMu : R0 := readField p .cMu;
     letTensor residual : R0 :=
-      ∑ᵀ () over [coerciveL2[] as a, epsSup[] as b, epsGradSup[] as c, weight[] as d, coercivity[] as e, ratio[] as f, cMu[] as g, ε[] as slack] =>
-        (a - Expr.sqrt ((1 + b + c / Expr.sqrt d) ^ 2 / e + f / g) / Expr.sqrt e) + slack;
+      ∑ᵀ over [coerciveL2, epsSup, epsGradSup, weight, coercivity, ratio, cMu, ε] =>
+        (coerciveL2 - Expr.sqrt ((1 + epsSup + epsGradSup / Expr.sqrt weight) ^ 2 / coercivity + ratio / cMu) / Expr.sqrt coercivity) + ε;
     yieldTensors [residual]
 
 private def coercivePinGe : TensorMap [ScalarWitness, R0] [R0] :=
@@ -182,8 +182,8 @@ private def coercivePinGe : TensorMap [ScalarWitness, R0] [R0] :=
     letTensor pinWeight : R0 := readField p .pinWeight;
     letTensor coercivity : R0 := readField p .coercivity;
     letTensor residual : R0 :=
-      ∑ᵀ () over [coercivePin[] as a, pinWeight[] as b, coercivity[] as c, ε[] as slack] =>
-        (a - Expr.sqrt (b / c)) + slack;
+      ∑ᵀ over [coercivePin, pinWeight, coercivity, ε] =>
+        (coercivePin - Expr.sqrt (pinWeight / coercivity)) + ε;
     yieldTensors [residual]
 
 private def gapSum : TensorMap [ScalarWitness, R0] [R0] :=
@@ -195,8 +195,8 @@ private def gapSum : TensorMap [ScalarWitness, R0] [R0] :=
     letTensor boxGrad : R0 := readField p .boxGrad;
     letTensor boxSup : R0 := readField p .boxSup;
     letTensor residual : R0 :=
-      ∑ᵀ () over [gapSize[] as a, weight[] as b, centreGrad[] as c, centreSup[] as d, boxGrad[] as e, boxSup[] as f, ε[] as slack] =>
-        (a - (factor b * c + d / Expr.sqrt b + (2 / Expr.sqrt 3 / Expr.sqrt b * e + f / Expr.sqrt b))) + slack;
+      ∑ᵀ over [gapSize, weight, centreGrad, centreSup, boxGrad, boxSup, ε] =>
+        (gapSize - (factor weight * centreGrad + centreSup / Expr.sqrt weight + (2 / Expr.sqrt 3 / Expr.sqrt weight * boxGrad + boxSup / Expr.sqrt weight))) + ε;
     yieldTensors [residual]
 
 private def shiftSum : TensorMap [ScalarWitness, R0] [R0] :=
@@ -208,56 +208,56 @@ private def shiftSum : TensorMap [ScalarWitness, R0] [R0] :=
     letTensor boxGrad : R0 := readField p .boxGrad;
     letTensor boxSup : R0 := readField p .boxSup;
     letTensor residual : R0 :=
-      ∑ᵀ () over [formShift[] as a, weight[] as b, centreGrad[] as c, centreSup[] as d, boxGrad[] as e, boxSup[] as f, ε[] as slack] =>
-        (a - (factor b * c + d / (2 * Expr.sqrt b) + (2 / Expr.sqrt 3 / (2 * Expr.sqrt b) * e + f / (2 * Expr.sqrt b)))) + slack;
+      ∑ᵀ over [formShift, weight, centreGrad, centreSup, boxGrad, boxSup, ε] =>
+        (formShift - (factor weight * centreGrad + centreSup / (2 * Expr.sqrt weight) + (2 / Expr.sqrt 3 / (2 * Expr.sqrt weight) * boxGrad + boxSup / (2 * Expr.sqrt weight)))) + ε;
     yieldTensors [residual]
 
 private def coercivityLower : TensorMap [ScalarWitness, R0] [R0] :=
   tensorMap [p, ε] =>
     letTensor coercivity : R0 := readField p .coercivity;
     letTensor residual : R0 :=
-      ∑ᵀ () over [coercivity[] as a, ε[] as slack] =>
-        (a - (3 / 50)) + slack;
+      ∑ᵀ over [coercivity, ε] =>
+        (coercivity - (3 / 50)) + ε;
     yieldTensors [residual]
 
 private def coercivityUpper : TensorMap [ScalarWitness, R0] [R0] :=
   tensorMap [p, ε] =>
     letTensor coercivity : R0 := readField p .coercivity;
     letTensor residual : R0 :=
-      ∑ᵀ () over [coercivity[] as a, ε[] as slack] =>
-        ((3 / 50) - a) + slack;
+      ∑ᵀ over [coercivity, ε] =>
+        ((3 / 50) - coercivity) + ε;
     yieldTensors [residual]
 
 private def pinWeightLower : TensorMap [ScalarWitness, R0] [R0] :=
   tensorMap [p, ε] =>
     letTensor pinWeight : R0 := readField p .pinWeight;
     letTensor residual : R0 :=
-      ∑ᵀ () over [pinWeight[] as a, ε[] as slack] =>
-        (a - (1000)) + slack;
+      ∑ᵀ over [pinWeight, ε] =>
+        (pinWeight - (1000)) + ε;
     yieldTensors [residual]
 
 private def pinWeightUpper : TensorMap [ScalarWitness, R0] [R0] :=
   tensorMap [p, ε] =>
     letTensor pinWeight : R0 := readField p .pinWeight;
     letTensor residual : R0 :=
-      ∑ᵀ () over [pinWeight[] as a, ε[] as slack] =>
-        ((1000) - a) + slack;
+      ∑ᵀ over [pinWeight, ε] =>
+        ((1000) - pinWeight) + ε;
     yieldTensors [residual]
 
 private def rowWeightMaxLower : TensorMap [ScalarWitness, R0] [R0] :=
   tensorMap [p, ε] =>
     letTensor rowWeightMax : R0 := readField p .rowWeightMax;
     letTensor residual : R0 :=
-      ∑ᵀ () over [rowWeightMax[] as a, ε[] as slack] =>
-        (a - (400 * (1 + 1 / (2 ^ 18)))) + slack;
+      ∑ᵀ over [rowWeightMax, ε] =>
+        (rowWeightMax - (400 * (1 + 1 / (2 ^ 18)))) + ε;
     yieldTensors [residual]
 
 private def rowWeightMaxUpper : TensorMap [ScalarWitness, R0] [R0] :=
   tensorMap [p, ε] =>
     letTensor rowWeightMax : R0 := readField p .rowWeightMax;
     letTensor residual : R0 :=
-      ∑ᵀ () over [rowWeightMax[] as a, ε[] as slack] =>
-        ((400 * (1 + 1 / (2 ^ 18))) - a) + slack;
+      ∑ᵀ over [rowWeightMax, ε] =>
+        ((400 * (1 + 1 / (2 ^ 18))) - rowWeightMax) + ε;
     yieldTensors [residual]
 
 

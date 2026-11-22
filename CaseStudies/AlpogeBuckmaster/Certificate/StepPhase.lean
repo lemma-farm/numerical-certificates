@@ -9,18 +9,17 @@ Consecutive zero cells below the desired edge can be merged. -/
 abbrev Data (n d : Nat) := Vec (1 + (n+3) + (n+2)*(d+1))
 
 private def lengthSlot (w : Slot Γ (Data n d)) : Step Γ R0 :=
-  ∑ᵀ () over [w[h] as a] => kronecker h 0 * a
+  ∑ᵀ over [w[h] as a] => δ[h, 0] * a
 
 private def knotsSlot (w : Slot Γ (Data n d)) : Step Γ (Vec (n+3)) :=
-  ∑ᵀ (i) over [w[h] as a] => kronecker h (1+i) * a
+  ∑ᵀ (i) over [w[h] as a] => δ[h, 1+i] * a
 
 private def coeffSlot (w : Slot Γ (Data n d)) : Step Γ (Mat (n+2) (d+1)) :=
   ∑ᵀ (i,p) over [w[h] as a] =>
-    kronecker h (.integer (n+4) + .integer (d+1)*i + p) * a
+    δ[h, .integer (n+4) + .integer (d+1)*i + p] * a
 
-private def absR (x : Expr V .real) := Expr.sqrt (x^2)
-private def minR (x y : Expr V .real) := (x+y-absR (x-y))/2
-private def maxR (x y : Expr V .real) := (x+y+absR (x-y))/2
+private def minR (x y : Expr V .real) := (x+y-|x-y|)/2
+private def maxR (x y : Expr V .real) := (x+y+|x-y|)/2
 
 private def jet (o : Nat) (p : Expr V .int) (x : Expr V .real) : Expr V .real :=
   let factor := (List.range o).foldl (fun a k => a * (p - .integer k)) (1 : Expr V .int)
@@ -29,10 +28,10 @@ private def jet (o : Nat) (p : Expr V .int) (x : Expr V .real) : Expr V .real :=
 private def joinDiff (c : Slot Γ (Mat (n+2) (d+1))) (k : Slot Γ (Vec (n+3)))
     (o : Nat) : Step Γ (Vec (n+1)) :=
   ∑ᵀ (i) over [c[j,p] as a, k[h] as x] =>
-    kronecker h (i+1) * (kronecker j i - kronecker j (i+1)) * a * jet o p x
+    δ[h, i+1] * (δ[j, i] - δ[j, i+1]) * a * jet o p x
 
 private def joinCheck (x : Slot Γ (Vec m)) (slack : Slot Γ R0) : Step Γ (Vec m) :=
-  ∑ᵀ (i) over [x[i] as v, slack[] as e] => e - absR v
+  ∑ᵀ (i) over [x[i] as v, slack] => slack - |v|
 
 /-- Sufficient conditions for IsStepProfile with positive chart length. -/
 def certificate (n d : Nat) : Certificate (Data n d) [R0] where
@@ -43,14 +42,14 @@ def certificate (n d : Nat) : Certificate (Data n d) [R0] where
       letTensor k : Vec (n+3) := knotsSlot (n:=n) (d:=d) w;
       letTensor c : Mat (n+2) (d+1) := coeffSlot (n:=n) (d:=d) w;
       letTensor gap : Vec (n+2) := ∑ᵀ (i) over [k[h] as x] =>
-        (kronecker h (i+1) - kronecker h i) * x;
-      letTensor start : R0 := ∑ᵀ () over [k[h] as x, ε[] as e] => kronecker h 0 * (e-absR x);
-      letTensor stop : R0 := ∑ᵀ () over [k[h] as x, ε[] as e] =>
-        kronecker h (.integer (n+2)) * (e-absR (x-1));
-      letTensor zero : Vec (d+1) := ∑ᵀ (p) over [c[i,p] as a, ε[] as e] =>
-        kronecker i 0 * (e-absR a);
-      letTensor one : Vec (d+1) := ∑ᵀ (p) over [c[i,p] as a, ε[] as e] =>
-        kronecker i (.integer (n+1)) * (e-absR (a-kronecker p 0));
+        (δ[h, i+1] - δ[h, i]) * x;
+      letTensor start : R0 := ∑ᵀ over [k[h] as x, ε] => δ[h, 0] * (ε-|x|);
+      letTensor stop : R0 := ∑ᵀ over [k[h] as x, ε] =>
+        δ[h, .integer (n+2)] * (ε-|x-1|);
+      letTensor zero : Vec (d+1) := ∑ᵀ (p) over [c[i,p] as a, ε] =>
+        δ[i, 0] * (ε-|a|);
+      letTensor one : Vec (d+1) := ∑ᵀ (p) over [c[i,p] as a, ε] =>
+        δ[i, .integer (n+1)] * (ε-|a-δ[p, 0]|);
       letTensor j0 : Vec (n+1) := joinDiff c k 0;
       letTensor j1 : Vec (n+1) := joinDiff c k 1;
       letTensor j2 : Vec (n+1) := joinDiff c k 2;
@@ -65,9 +64,9 @@ private def primitive (d : Nat) (p : Expr V .int) (x : Expr V .real) : Expr V .r
   let series := (List.range d).foldl (fun (acc : Expr V .real) k =>
     let j : Nat := k+1
     let diff := 2 * Expr.toReal (p - .integer j) - 1
-    let positive := (absR diff + diff) / (2 * absR diff)
+    let positive := (|diff| + diff) / (2 * |diff|)
     acc + positive * x ^ j / Expr.toReal (.integer j)) 0
-  kronecker p 0 * Expr.log x - Expr.log (1-x) - series
+  δ[p, 0] * Expr.log x - Expr.log (1-x) - series
 
 /-- Evaluate stepPhase L S s from the same witness. With r = sqrt s and
 t = r/(r+L), dr/r becomes dt/(t*(1-t)). The zero first cell is omitted.
@@ -80,15 +79,15 @@ def evaluate (n d : Nat) : TensorMap [Data n d, R0] [R0, R0] :=
     letTensor L : R0 := lengthSlot (n:=n) (d:=d) w;
     letTensor k : Vec (n+3) := knotsSlot (n:=n) (d:=d) w;
     letTensor c : Mat (n+2) (d+1) := coeffSlot (n:=n) (d:=d) w;
-    letTensor t : R0 := ∑ᵀ () over [s[] as z, L[] as l] => Expr.sqrt z / (Expr.sqrt z + l);
-    letTensor lo : Vec (n+1) := ∑ᵀ (i) over [k[h] as x] => kronecker h (i+1) * x;
-    letTensor hi : Vec (n+1) := ∑ᵀ (i) over [k[h] as x] => kronecker h (i+2) * x;
-    letTensor stop : Vec (n+1) := ∑ᵀ (i) over [lo[i] as a, hi[i] as b, t[] as u] =>
-      maxR a (minR b u);
-    letTensor value : R0 := ∑ᵀ () over [c[h,p] as z, lo[i] as a, stop[i] as b] =>
-      kronecker h (i+1) * z * (primitive d p b - primitive d p a);
-    letTensor scaledSlope : R0 := ∑ᵀ () over [c[h,p] as z, lo[i] as a, stop[i] as b] =>
-      kronecker h (i+1) * z * (b ^ NatExpr.ofInt p - a ^ NatExpr.ofInt p);
+    letTensor t : R0 := ∑ᵀ over [s, L] => Expr.sqrt s / (Expr.sqrt s + L);
+    letTensor lo : Vec (n+1) := ∑ᵀ (i) over [k[h] as x] => δ[h, i+1] * x;
+    letTensor hi : Vec (n+1) := ∑ᵀ (i) over [k[h] as x] => δ[h, i+2] * x;
+    letTensor stop : Vec (n+1) := ∑ᵀ (i) over [lo[i] as a, hi[i] as b, t] =>
+      maxR a (minR b t);
+    letTensor value : R0 := ∑ᵀ over [c[h,p] as z, lo[i] as a, stop[i] as b] =>
+      δ[h, i+1] * z * (primitive d p b - primitive d p a);
+    letTensor scaledSlope : R0 := ∑ᵀ over [c[h,p] as z, lo[i] as a, stop[i] as b] =>
+      δ[h, i+1] * z * (b ^ NatExpr.ofInt p - a ^ NatExpr.ofInt p);
     yieldTensors [value, scaledSlope]
 
 end AlpogeBuckmaster.Translation.StepPhase

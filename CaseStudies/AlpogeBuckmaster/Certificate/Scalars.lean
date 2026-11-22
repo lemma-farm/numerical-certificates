@@ -10,9 +10,9 @@ abbrev R0 : TensorTy := ⟨.real, []⟩
 Input order is transfer loss, total coercivity constant, weight, sup bound. -/
 def strictBounds : TensorMap [R0, R0, R0, R0] [R0, R0] :=
   tensorMap [loss, total, weight, sup] =>
-    letTensor transfer : R0 := ∑ᵀ () over [loss[] as t] => 1 - t;
-    letTensor small : R0 := ∑ᵀ () over [total[] as c, weight[] as w, sup[] as m] =>
-      1 - 2 * c * (1 / Expr.sqrt (2 * Expr.pi * (2 * Expr.sqrt w))) * m;
+    letTensor transfer : R0 := ∑ᵀ over [loss] => 1 - loss;
+    letTensor small : R0 := ∑ᵀ over [total, weight, sup] =>
+      1 - 2 * total * (1 / Expr.sqrt (2 * Expr.pi * (2 * Expr.sqrt weight))) * sup;
     yieldTensors [transfer, small]
 
 end AlpogeBuckmaster.Translation

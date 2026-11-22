@@ -3,22 +3,21 @@ import Certificate.RealNode
 namespace AlpogeBuckmaster.Translation.Parameters
 open NumericalCertificates RealNode
 
-private def absR (a : Expr V .real) := Expr.sqrt (a ^ 2)
-private def minimum (a b : Expr V .real) := (a + b - absR (a - b)) / 2
-private def maximum (a b : Expr V .real) := (a + b + absR (a - b)) / 2
+private def minimum (a b : Expr V .real) := (a + b - |a - b|) / 2
+private def maximum (a b : Expr V .real) := (a + b + |a - b|) / 2
 
 def projectNorm (a : Slot Γ (Flags k)) (s z : Slot Γ (Vec k)) : Step Γ R0 :=
-  ∑ᵀ () over [a[i] as flag, s[i] as v, z[i] as u] =>
-    Expr.toReal (Expr.delta flag) * (v * u)^2
+  ∑ᵀ over [a[i] as flag, s[i] as v, z[i] as u] =>
+    Expr.toReal (δ[flag]) * (v * u)^2
 
 def projectShrink (radius normSq : Slot Γ R0) : Step Γ R0 :=
-  ∑ᵀ () over [radius[] as r, normSq[] as n] => r / maximum r (Expr.sqrt n)
+  ∑ᵀ over [radius, normSq] => radius / maximum radius (Expr.sqrt normSq)
 
 def projectPoint (a : Slot Γ (Flags k)) (r z : Slot Γ (Vec k)) (shrink : Slot Γ R0) :
     Step Γ (Vec k) :=
-  ∑ᵀ (i) over [a[i] as flag, r[i] as rad, z[i] as u, shrink[] as t] =>
-    (1 - Expr.toReal (Expr.delta flag)) * maximum (-rad) (minimum rad u) +
-      Expr.toReal (Expr.delta flag) * (t*u)
+  ∑ᵀ (i) over [a[i] as flag, r[i] as rad, z[i] as u, shrink] =>
+    (1 - Expr.toReal (δ[flag])) * maximum (-rad) (minimum rad u) +
+      Expr.toReal (δ[flag]) * (shrink*u)
 
 /-- Parametrize the closed parameter box and weighted ball using an unrestricted
 real test vector. The scalar and indexed sign conditions require nonnegative radii
@@ -33,8 +32,8 @@ def project (k : Nat) :
 
 private def onAdjoint (flags : Slot Γ (Flags k)) (values : Slot Γ (Vec k))
     (ε : Slot Γ R0) : Step Γ (Vec k) :=
-  ∑ᵀ (i) over [flags[i] as a, values[i] as v, ε[] as e] =>
-    e + (1 - Expr.toReal (Expr.delta a)) * v
+  ∑ᵀ (i) over [flags[i] as a, values[i] as v, ε] =>
+    ε + (1 - Expr.toReal (δ[a])) * v
 
 /-- Indexed sign conditions and frame invertibility. The witness supplies an
 inverse matrix. A square real matrix with a right inverse is invertible. -/
@@ -50,7 +49,7 @@ def indexed (k : Nat) :
     letTensor product : Mat k k :=
       ∑ᵀ (i,j) over [frame[i,h] as a, inverse[h,j] as b] => a * b;
     letTensor inverseEq : Mat k k :=
-      ∑ᵀ (i,j) over [product[i,j] as p, ε[] as e] => e - absR (p - kronecker i j);
+      ∑ᵀ (i,j) over [product[i,j] as p, ε] => ε - |p - δ[i, j]|;
     yieldTensors [radiusNonneg, l2Nonneg, defectNonneg, quadNonneg, scaleNonzero, inverseEq]
 
 /-- The stiff operator norm bound on an arbitrary x. The transpose orientation
@@ -60,10 +59,10 @@ def stiffNorm (k : Nat) :
   tensorMap [adjoint, frame, bound, x, ε] =>
     letTensor image : Vec k := ∑ᵀ (j) over [frame[i,j] as a, x[i] as u] => a * u;
     letTensor stiffSq : R0 :=
-      ∑ᵀ () over [adjoint[j] as a, image[j] as v] => Expr.toReal (Expr.delta a) * v ^ 2;
-    letTensor xSq : R0 := ∑ᵀ () over [x[i] as u] => u ^ 2;
+      ∑ᵀ over [adjoint[j] as a, image[j] as v] => Expr.toReal (δ[a]) * v ^ 2;
+    letTensor xSq : R0 := ∑ᵀ over [x[i] as u] => u ^ 2;
     letTensor margin : R0 :=
-      ∑ᵀ () over [bound[] as b, xSq[] as z, stiffSq[] as s, ε[] as e] => b ^ 2 * z - s + e;
+      ∑ᵀ over [bound, xSq, stiffSq, ε] => bound ^ 2 * xSq - stiffSq + ε;
     yieldTensors [margin]
 
 /-- Algebraic part of the offset check at q. The multiplier input must be
@@ -74,10 +73,10 @@ def stiffOffset (k : Nat) :
     letTensor image : Vec k :=
       ∑ᵀ (j) over [frame[i,j] as a, multiplier[i] as m] => a * m;
     letTensor offsetSq : R0 :=
-      ∑ᵀ () over [adjoint[j] as a, image[j] as v, scale[j] as s, q[j] as p] =>
-        Expr.toReal (Expr.delta a) * (v - s * p) ^ 2;
+      ∑ᵀ over [adjoint[j] as a, image[j] as v, scale[j] as s, q[j] as p] =>
+        Expr.toReal (δ[a]) * (v - s * p) ^ 2;
     letTensor margin : R0 :=
-      ∑ᵀ () over [offsetSq[] as z, bound[] as b, ε[] as e] => b - Expr.sqrt z + e;
+      ∑ᵀ over [offsetSq, bound, ε] => bound - Expr.sqrt offsetSq + ε;
     yieldTensors [margin]
 
 end AlpogeBuckmaster.Translation.Parameters

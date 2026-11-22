@@ -1,4 +1,5 @@
 import Lean
+import Mathlib.Algebra.Order.Group.Unbundled.Abs
 import NumericalCertificates.Contract
 
 namespace NumericalCertificates
@@ -21,6 +22,30 @@ instance (n : Nat) : OfNat (Expr V .int) n := ⟨.integer n⟩
 instance (n : Nat) : OfNat (Expr V .real) n := ⟨.toReal (.integer n)⟩
 instance (n : Nat) : OfNat (Expr V .complex) n :=
   ⟨.toComplex (.toReal (.integer n))⟩
+
+/-- Real magnitude of a scalar expression, expanded using the existing primitives. -/
+def Expr.magnitude {V : Kind → Type} : {k : Kind} → Expr V k → Expr V .real
+  | .int, x => .sqrt (x.toReal ^ 2)
+  | .real, x => .sqrt (x ^ 2)
+  | .complex, z => .sqrt (z.re ^ 2 + z.im ^ 2)
+
+/-- Select the meaning of single bars at elaboration time so that native
+absolute values still elaborate to Mathlib's `abs` in proofs. -/
+scoped syntax:max (name := scalarBars) (priority := high) atomic("|" noWs) term noWs "|" : term
+
+open Lean Meta Elab Term in
+@[term_elab scalarBars] private def elabScalarBars : TermElab := fun stx expected => do
+  let x : TSyntax `term := ⟨stx[1]⟩
+  if let some ty := expected then
+    let ty ← whnfR ty
+    if ty.isAppOf ``NumericalCertificates.Expr then
+      return ← elabTerm (← `(Expr.magnitude $x)) expected
+    unless ty.getAppFn.isMVar do
+      return ← elabTerm (← `(abs $x)) expected
+  let arg ← elabTerm x none
+  let ty ← whnfR (← inferType arg)
+  tryPostponeIfMVar ty
+  mkAppM (if ty.isAppOf ``NumericalCertificates.Expr then ``Expr.magnitude else ``abs) #[arg]
 
 open Lean in
 private def slotAt (n : Nat) : MacroM (TSyntax `term) := do
@@ -47,7 +72,10 @@ private def withVars {o : TensorTy} {ts : List TensorTy} (src : Tuple (Slot Γ) 
   .sum src (f (fun a => .var (.outputAxis a)) (fun i a => .var (.inputAxis i a))
     (fun i => .var (.entry i)))
 
+private def scalarSlot {Γ : List TensorTy} (s : Slot Γ ⟨k, []⟩) := s
+
 declare_syntax_cat tensorSource
+syntax ident ("as" ident)? : tensorSource
 syntax ident "[" ident,* "]" ("as" ident)? : tensorSource
 
 /-- Embed an integer expression in a specified scalar sort, emitting explicit casts. -/
@@ -56,35 +84,43 @@ def Expr.fromInteger {V : Kind → Type} (x : Expr V .int) : (k : Kind) → Expr
   | .real => .toReal x
   | .complex => .toComplex (.toReal x)
 
-/-- Kronecker delta of two indices, valued in the summand's scalar sort. -/
-def kronecker {V : Kind → Type} {k : Kind} (i j : Expr V .int) : Expr V k :=
+/-- Equality indicator of two integer indices, valued in the summand's scalar sort. -/
+def indexEq {V : Kind → Type} {k : Kind} (i j : Expr V .int) : Expr V k :=
   (Expr.delta (i - j)).fromInteger k
 
+/-- The unary indicator tests for zero. The binary form compares two indices. -/
+scoped macro:max "δ[" x:term "]" : term => `(isZero $x)
+scoped macro:max "δ[" i:term "," j:term "]" : term => `(indexEq $i $j)
+
 private def restrictIndex (body : Expr V k) (i j : Expr V .int) : Expr V k :=
-  body * kronecker i j
+  body * δ[i, j]
 
 open Lean in
 macro "∑ᵀ" "(" os:ident,* ")" "over" "[" bs:tensorSource,* "]" "=>" body:term : term => do
   let mut coords : Array (TSyntax `ident × TSyntax `term) := #[]
   let mut entries : Array (TSyntax `ident × TSyntax `term) := #[]
-  let mut sources : Array (TSyntax `ident × Bool) := #[]
+  let mut sources : Array (TSyntax `ident × Bool × TSyntax `term) := #[]
   for (i, a) in os.getElems.zipIdx do
     let n := Syntax.mkNumLit (toString a)
     coords := coords.push (i, ← `(outVar ⟨$n, by dsimp <;> decide⟩))
   for (b, h) in bs.getElems.zipIdx do
-    let `(tensorSource| $src:ident [$is:ident,*] $[as $alias:ident]?) := b
-      | Macro.throwErrorAt b "expected a tensor source"
+    let (src, axes, entryName, ref) ← match b with
+      | `(tensorSource| $src:ident [$is:ident,*] $[as $entryName:ident]?) =>
+        pure (src, is.getElems, entryName, ← `($src))
+      | `(tensorSource| $src:ident $[as $entryName:ident]?) =>
+        pure (src, #[], entryName, ← `(scalarSlot $src))
+      | _ => Macro.throwErrorAt b "expected a tensor source"
     let pos ← slotAt h
-    sources := sources.push (src, alias.isNone)
-    entries := entries.push (alias.getD src, ← `(entryVar $pos))
-    for (i, a) in is.getElems.zipIdx do
+    sources := sources.push (src, entryName.isNone, ref)
+    entries := entries.push (entryName.getD src, ← `(entryVar $pos))
+    for (i, a) in axes.zipIdx do
       let n := Syntax.mkNumLit (toString a)
       coords := coords.push (i, ← `(axisVar $pos ⟨$n, by dsimp <;> decide⟩))
   let mut refs ← `(Tuple.nil)
-  for (src, implicitName) in sources.reverse do
+  for (src, implicitName, ref) in sources.reverse do
     if implicitName && sources.countP (fun s => s.1.getId == src.getId) > 1 then
       Macro.throwErrorAt src "repeated tensor source: give each occurrence a distinct `as` name"
-    refs ← `(Tuple.cons $src $refs)
+    refs ← `(Tuple.cons $ref $refs)
   let mut e := body
   let mut bindings := #[]
   for (i, x) in coords do

@@ -57,9 +57,11 @@ The same p must work for every x. A witness making the premise empty satisfies t
 
 Write each input as `name : type` in the `tensorMap` header. The list after `→` specifies the output types in the order of `yieldTensors`.
 
-A source listed once in a sum can bind its entry under its own name. For example, `∑ᵀ over [fitted[i]] => fitted * fitted` sums the squares of a real vector’s entries. Scalar sums may omit the empty output coordinates `()`. Use distinct aliases when reading the same tensor twice, as in `∑ᵀ over [A[i,j] as a, A[j,i] as b] => a * b`. An alias also resolves a collision with an index name.
+A source listed once in a sum can bind its entry under its own name. For example, `∑ᵀ over [fitted[i]] => fitted * fitted` sums the squares of a real vector’s entries. Write a rank-zero source directly, as in `∑ᵀ over [value, ε] => value + ε`. Lean checks that each bare source has empty shape. Scalar sums may omit the empty output coordinates `()`. Use distinct aliases when reading the same tensor twice, as in `∑ᵀ over [A[i,j] as a, A[j,i] as b] => a * b`. An alias also resolves a collision with an index name.
 
-Expressions coerce from integer to real and from real to complex. The integer zero indicator `isZero m` evaluates to 1 at zero and 0 elsewhere. For example, `isZero fitted * absR periodRate * coord` multiplies the real factors by the indicator of an integer flag.
+The notation `|x|` gives the real magnitude of an integer, real or complex scalar expression. For a complex entry it expands to `Expr.sqrt (x.re ^ 2 + x.im ^ 2)`.
+
+Expressions coerce from integer to real and from real to complex. The integer zero indicator `δ[m]` evaluates to 1 at zero and 0 elsewhere. For example, `δ[fitted] * |periodRate| * coord` multiplies the real factors by the indicator of an integer flag.
 
 This matrix multiplication is the Lean source from the auxiliary module. Here A has shape [m,k], B has shape [k,n], and each repeated coordinate name imposes equality with its first occurrence.
 
@@ -79,11 +81,11 @@ For a sparse matrix, let rows and cols be integer vectors and vals a real vector
 tensorMap [rows : vector .int nnz, cols : vector .int nnz, vals : vector .real nnz] → [matrix m n] =>
   letTensor dense : matrix m n :=
     ∑ᵀ (i,j) over [rows[p] as row, cols[p] as col, vals[p] as a] =>
-      a * kronecker row i * kronecker col j;
+      a * δ[row, i] * δ[col, j];
   yieldTensors [dense]
 ```
 
-The explicit Kronecker factors match the stored row and column to the output. The coefficient at (i,j) is the sum of all values stored at that pair. Duplicate coordinates accumulate. An out-of-range coordinate matches no output position. The theorem `sparseToDense_apply` proves the entrywise formula for all shapes and sparse inputs.
+`δ[i, j]` is the integer equality indicator in the scalar sort required by the summand. It tests whether the difference of the indices is zero. The explicit factors match the stored row and column to the output. The coefficient at (i,j) is the sum of all values stored at that pair. Duplicate coordinates accumulate. An out-of-range coordinate matches no output position. The theorem `sparseToDense_apply` proves the entrywise formula for all shapes and sparse inputs.
 
 ## Composing inclusions
 
@@ -100,6 +102,6 @@ A paper with independent obligations can collect them with `CertificateBundle.of
 | [Contract.lean](NumericalCertificates/Contract.lean) | Typed variables, scalar expressions, tensor steps and maps, regions and certificates |
 | [Real.lean](NumericalCertificates/Real.lean) | Exact interpretation in ℤ, ℝ and ℂ, entrywise positivity, and certificate validity in Prop |
 | [DSL.lean](NumericalCertificates/DSL.lean) | Named tensor bindings, coordinate and coefficient binders, arithmetic notation and ordered returns |
-| [Auxiliary.lean](NumericalCertificates/Auxiliary.lean) | Kronecker factors, cis, matrix and sparse examples, a proved example certificate, and inclusion lemmas |
+| [Auxiliary.lean](NumericalCertificates/Auxiliary.lean) | Index indicators, cis, matrix and sparse examples, a proved example certificate, and inclusion lemmas |
 
 Run `lake exe cache get Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic Mathlib.Analysis.SpecialFunctions.Log.Basic Mathlib.Data.Fintype.Pi` and then `lake build` from the repository root. The toolchain and manifest pin Lean and mathlib to 4.36.0.

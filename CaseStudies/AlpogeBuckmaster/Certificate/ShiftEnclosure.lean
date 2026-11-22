@@ -35,19 +35,18 @@ private abbrev Tests (s : Layout) := [R0,Vec (k s),R0,Vec 3,Vec 3]
 private abbrev Args (s : Layout) := Data s :: Tests s
 
 private def readAt (w : Slot Γ (Vec m)) (j : Nat) : Step Γ R0 :=
-  ∑ᵀ () over [w[i] as v] => kronecker i (.integer j)*v
+  ∑ᵀ over [w[i] as v] => δ[i, .integer j]*v
 
 private def slice (w : Slot Γ (Vec m)) (offset : Nat) : Step Γ (Vec l) :=
-  ∑ᵀ (i) over [w[j] as v] => kronecker j (.integer offset+i)*v
+  ∑ᵀ (i) over [w[j] as v] => δ[j, .integer offset+i]*v
 
-private def absR (a : Expr V .real) := Expr.sqrt (a^2)
-private def maxR (a b : Expr V .real) := (a+b+absR (a-b))/2
-private def minR (a b : Expr V .real) := (a+b-absR (a-b))/2
+private def maxR (a b : Expr V .real) := (a+b+|a-b|)/2
+private def minR (a b : Expr V .real) := (a+b-|a-b|)/2
 
 private def flags (s : Layout) : Step Γ (Flags (k s)) :=
   ∑ᵀ (i) over [] =>
     (List.finRange (k s)).foldl (fun acc j =>
-      if s.adjoint j then acc + kronecker i (.integer j.val) else acc) 0
+      if s.adjoint j then acc + δ[i, .integer j.val] else acc) 0
 
 private def domain (s : Layout) : TensorMap (Args s) [Vec (k s)] :=
   let prepare : TensorMap (Args s) [Flags (k s),Vec (k s),Vec (k s),R0,Vec (k s)] :=
@@ -60,7 +59,7 @@ private def domain (s : Layout) : TensorMap (Args s) [Vec (k s)] :=
   pipeMaps prepare (Parameters.project (k s))
 
 private def normSq (v : Slot Γ (Vec 3)) : Step Γ R0 :=
-  ∑ᵀ () over [v[i] as z] => z^2
+  ∑ᵀ over [v[i] as z] => z^2
 
 private abbrev Query (s : Layout) := [Data s,Vec (k s),R0,Vec 3]
 
@@ -70,11 +69,11 @@ private def positions (s : Layout) : TensorMap (Args s) [Vec 3,Vec 3,R0] :=
   tensorMap [w,_ε,_z,_σ,y,h] =>
     letTensor radius : R0 := readAt w (offStep s);
     letTensor sq : R0 := normSq h;
-    letTensor step : Vec 3 := ∑ᵀ (i) over [h[i] as v,sq[] as a,radius[] as δ] =>
-      δ*v/maxR 1 (Expr.sqrt a);
+    letTensor step : Vec 3 := ∑ᵀ (i) over [h[i] as v,sq,radius] =>
+      radius*v/maxR 1 (Expr.sqrt sq);
     letTensor endpt : Vec 3 := ∑ᵀ (i) over [y[i] as u,step[i] as v] => u+v;
     letTensor lenSq : R0 := normSq step;
-    letTensor len : R0 := ∑ᵀ () over [lenSq[] as z] => Expr.sqrt z;
+    letTensor len : R0 := ∑ᵀ over [lenSq] => Expr.sqrt lenSq;
     yieldTensors [y,endpt,len]
 
 /-- Both differences at one common query. The reference uses its own finite
@@ -115,27 +114,27 @@ private def evaluated (s : Layout) : TensorMap (Args s)
 /-- Linear interpolation on [Rᵢ,Rᵢ₊₁], continued by b_last*(R_last/r)^2.
 Differences of clipped coordinates avoid any test on a real-valued index. -/
 private def envelope (m : Nat) (b knots : Slot Γ (Vec (m+2))) (r : Slot Γ R0) : Step Γ R0 :=
-  ∑ᵀ () over [b[i] as v,knots[j] as lo,knots[l] as hi,r[] as z] =>
-    let u := minR 1 (maxR 0 ((z-lo)/(hi-lo)))
-    let start := kronecker i 0 * kronecker j 0 * kronecker l 0
-    let change := kronecker l (j+1)*(kronecker i l - kronecker i j)*u
-    let tail := kronecker i (.integer (m+1)) * kronecker j i * kronecker l i *
-      ((lo/maxR lo z)^2-1)
+  ∑ᵀ over [b[i] as v,knots[j] as lo,knots[l] as hi,r] =>
+    let u := minR 1 (maxR 0 ((r-lo)/(hi-lo)))
+    let start := δ[i, 0] * δ[j, 0] * δ[l, 0]
+    let change := δ[l, j+1]*(δ[i, l] - δ[i, j])*u
+    let tail := δ[i, .integer (m+1)] * δ[j, i] * δ[l, i] *
+      ((lo/maxR lo r)^2-1)
     v*(start+change+tail)
 
 private def distance (a b : Slot Γ (Vec 3)) : Step Γ R0 :=
-  ∑ᵀ () over [a[i] as v,b[i] as u] => (v-u)^2
+  ∑ᵀ over [a[i] as v,b[i] as u] => (v-u)^2
 
 private def pointwise (s : Layout) : TensorMap (Args s) [R0,R0,R0,R0] :=
   pipeMaps (evaluated s) (tensorMap [fc,fb,fcEnd,fbEnd,w,ε,y,len] =>
     letTensor cSup : R0 := readAt w ScalarField.centreSup.column;
     letTensor bSup : R0 := readAt w ScalarField.boxSup.column;
     letTensor rr : R0 := normSq y;
-    letTensor r : R0 := ∑ᵀ () over [rr[] as z] => Expr.sqrt z;
+    letTensor r : R0 := ∑ᵀ over [rr] => Expr.sqrt rr;
     letTensor cs : R0 := normSq fc;
     letTensor bs : R0 := normSq fb;
-    letTensor cm : R0 := ∑ᵀ () over [cs[] as a,cSup[] as b,ε[] as e] => b-Expr.sqrt a+e;
-    letTensor bm : R0 := ∑ᵀ () over [bs[] as a,bSup[] as b,ε[] as e] => b-Expr.sqrt a+e;
+    letTensor cm : R0 := ∑ᵀ over [cs,cSup,ε] => cSup-Expr.sqrt cs+ε;
+    letTensor bm : R0 := ∑ᵀ over [bs,bSup,ε] => bSup-Expr.sqrt bs+ε;
     letTensor knots : Vec (n s) := slice w (offKnot s);
     letTensor cb : Vec (n s) := slice w (offCentre s);
     letTensor bb : Vec (n s) := slice w (offBox s);
@@ -143,40 +142,40 @@ private def pointwise (s : Layout) : TensorMap (Args s) [R0,R0,R0,R0] :=
     letTensor be : R0 := envelope s.shells bb knots r;
     letTensor cd : R0 := distance fc fcEnd;
     letTensor bd : R0 := distance fb fbEnd;
-    letTensor cg : R0 := ∑ᵀ () over [ce[] as cap,len[] as h,cd[] as d,ε[] as e] => cap*h-Expr.sqrt d+e;
-    letTensor bg : R0 := ∑ᵀ () over [be[] as cap,len[] as h,bd[] as d,ε[] as e] => cap*h-Expr.sqrt d+e;
+    letTensor cg : R0 := ∑ᵀ over [ce,len,cd,ε] => ce*len-Expr.sqrt cd+ε;
+    letTensor bg : R0 := ∑ᵀ over [be,len,bd,ε] => be*len-Expr.sqrt bd+ε;
     yieldTensors [cm,bm,cg,bg])
 
 /-- For p=2 or 3, bound each shell by its larger endpoint. The exterior
 integral is 4π b^p R³/(2p-3), using Euclidean volume in dimension three. -/
 private def mass (m p : Nat) (knots b : Slot Γ (Vec (m+2))) : Step Γ R0 :=
-  ∑ᵀ () over [knots[i] as r,knots[j] as s,b[i] as a,b[j] as c] =>
-    4*Expr.pi*(kronecker j (i+1) * (s^3-r^3) * (maxR a c)^p / 3 +
-      kronecker i (.integer (m+1))*kronecker j i * r^3*a^p/Expr.toReal (.integer (2*p-3)))
+  ∑ᵀ over [knots[i] as r,knots[j] as s,b[i] as a,b[j] as c] =>
+    4*Expr.pi*(δ[j, i+1] * (s^3-r^3) * (maxR a c)^p / 3 +
+      δ[i, .integer (m+1)]*δ[j, i] * r^3*a^p/Expr.toReal (.integer (2*p-3)))
 
 private def meshChecks (s : Layout) : Region (Data s) (Tests s) :=
   ⟨[[],[],[s.shells+1],[n s],[n s],[k s],[k s],[],[]],tensorMap [w,ε,_z,_σ,_y,_h] =>
     letTensor step : R0 := readAt w (offStep s);
     letTensor knots : Vec (n s) := slice w (offKnot s);
-    letTensor first : R0 := ∑ᵀ () over [knots[i] as v,ε[] as e] => kronecker i 0*(e-absR v);
+    letTensor first : R0 := ∑ᵀ over [knots[i] as v,ε] => δ[i, 0]*(ε-|v|);
     letTensor gaps : Vec (s.shells+1) := ∑ᵀ (i) over [knots[j] as v] =>
-      (kronecker j (i+1)-kronecker j i)*v;
+      (δ[j, i+1]-δ[j, i])*v;
     letTensor cb : Vec (n s) := slice w (offCentre s);
     letTensor bb : Vec (n s) := slice w (offBox s);
-    letTensor cn : Vec (n s) := ∑ᵀ (i) over [cb[i] as v,ε[] as e] => v+e;
-    letTensor bn : Vec (n s) := ∑ᵀ (i) over [bb[i] as v,ε[] as e] => v+e;
+    letTensor cn : Vec (n s) := ∑ᵀ (i) over [cb[i] as v,ε] => v+ε;
+    letTensor bn : Vec (n s) := ∑ᵀ (i) over [bb[i] as v,ε] => v+ε;
     letTensor a : Flags (k s) := flags s;
     letTensor radii : Vec (k s) := slice w (offRadius s);
     letTensor scales : Vec (k s) := slice w (offScale s);
-    letTensor rn : Vec (k s) := ∑ᵀ (i) over [a[i] as flag,radii[i] as v,ε[] as e] =>
-      Expr.toReal flag*v+e;
+    letTensor rn : Vec (k s) := ∑ᵀ (i) over [a[i] as flag,radii[i] as v,ε] =>
+      Expr.toReal flag*v+ε;
     letTensor sn : Vec (k s) := ∑ᵀ (i) over [scales[i] as v] => v^2;
     letTensor ci : R0 := mass s.shells 2 knots cb;
     letTensor bi : R0 := mass s.shells 3 knots bb;
     letTensor cg : R0 := readAt w ScalarField.centreGrad.column;
     letTensor bg : R0 := readAt w ScalarField.boxGrad.column;
-    letTensor cm : R0 := ∑ᵀ () over [ci[] as a,cg[] as b,ε[] as e] => b^2-a+e;
-    letTensor bm : R0 := ∑ᵀ () over [bi[] as a,bg[] as b,ε[] as e] => b^3-a+e;
+    letTensor cm : R0 := ∑ᵀ over [ci,cg,ε] => cg^2-ci+ε;
+    letTensor bm : R0 := ∑ᵀ over [bi,bg,ε] => bg^3-bi+ε;
     yieldTensors [step,first,gaps,cn,bn,rn,sn,cm,bm]⟩
 
 private def block (s : Layout) (offset : Nat) (c : Certificate (Vec width) [R0]) :

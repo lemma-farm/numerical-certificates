@@ -52,7 +52,7 @@ private def Member.localData (c : Chart) (r : Member) :=
 
 /-- For an output coordinate i in [0,N), cut≤N, this is 1 iff i<cut. -/
 def before (i : Expr V .int) (cut N : Nat) : Expr V .int :=
-  Expr.delta ((i + .integer N - .integer cut) / .integer N)
+  δ[(i + .integer N - .integer cut) / .integer N]
 
 private def gatherAt (c : Chart) (n stop offset : Nat) (w : Slot Γ (Vec total)) :
     Step Γ (Vec n) :=
@@ -61,7 +61,7 @@ private def gatherAt (c : Chart) (n stop offset : Nat) (w : Slot Γ (Vec total))
     let body := before i stop n
     let shift := (body-h)*(.integer offset - .integer (header c)) +
       (1-body)*(.integer (header c) - .integer stop)
-    kronecker j (i+shift) * z
+    δ[j, i+shift] * z
 
 private def gather (c : Chart) (r : Member) (offset : Nat) (w : Slot Γ (Vec total)) :
     Step Γ (r.localData c) :=
@@ -124,12 +124,12 @@ def certificate (c : Chart) (rs : List Member) : Certificate (Data c rs) [R0] wh
   conclusion :=
     let disjoint := rs.Pairwise (fun a b => a.label ∉ orbit b.label)
     let headerMap : TensorMap [Data c rs,R0] [R0,R0,R0,R0] := tensorMap [w,ε] =>
-      letTensor orbits : R0 := ∑ᵀ () over [] => if disjoint then 1 else 0;
-      letTensor den : R0 := ∑ᵀ () over [w[j] as z] =>
-        kronecker j (.integer ((StepPhase.Data c.stepCells c.stepDegree).shape.head!+1))*z;
-      letTensor edge : R0 := ∑ᵀ () over [w[j] as z] => kronecker j (.integer (header c))*z;
-      letTensor upper : R0 := ∑ᵀ () over [edge[] as e,ε[] as slack] =>
-        if c.wholeOrigin then slack-Expr.sqrt ((1-e)^2) else slack+1-e;
+      letTensor orbits : R0 := ∑ᵀ over [] => if disjoint then 1 else 0;
+      letTensor den : R0 := ∑ᵀ over [w[j] as z] =>
+        δ[j, .integer ((StepPhase.Data c.stepCells c.stepDegree).shape.head!+1)]*z;
+      letTensor edge : R0 := ∑ᵀ over [w[j] as z] => δ[j, .integer (header c)]*z;
+      letTensor upper : R0 := ∑ᵀ over [edge,ε] =>
+        if c.wholeOrigin then ε-|1-edge| else ε+1-edge;
       yieldTensors [orbits,den,edge,upper]
     let step := (StepPhase.certificate c.stepCells c.stepDegree).conclusion
     let project : TensorMap [Data c rs,R0] [StepPhase.Data c.stepCells c.stepDegree,R0] :=
@@ -164,7 +164,7 @@ private def extract (c : Chart) (f : FieldSpec) (offset : Nat) (w : Slot Γ (Vec
     Step Γ (Data (f.chart c) f.members) :=
   let size := header c + f.payload
   ∑ᵀ (i) over [w[j] as z] =>
-    kronecker j (i+(1-before i (header c) size)*(.integer offset - .integer (header c))) * z
+    δ[j, i+(1-before i (header c) size)*(.integer offset - .integer (header c))] * z
 
 private def fieldMap (c : Chart) (f : FieldSpec) (offset : Nat) : TensorMap (Args c n) [Vec 3] :=
   let project : TensorMap (Args c n) [Data (f.chart c) f.members,Vec c.parameters,R0,Vec 3] :=
@@ -179,12 +179,12 @@ private def tangentSum (c : Chart) (n i offset : Nat) : List FieldSpec → Tenso
       yieldTensors [out]
   | f :: fs =>
     let coord : TensorMap (Args c n) [R0] := tensorMap [_w,q,_σ,_y] =>
-      letTensor u : R0 := ∑ᵀ () over [q[j] as v] => kronecker j (.integer i)*v;
+      letTensor u : R0 := ∑ᵀ over [q[j] as v] => δ[j, .integer i]*v;
       yieldTensors [u]
     let head := pairMaps coord (fieldMap c f offset)
     pipeMaps (pairMaps head (tangentSum c n (i+1) (offset+f.payload) fs))
       (tensorMap [q,a,b] =>
-        letTensor out : Vec 3 := ∑ᵀ (j) over [q[] as u,a[j] as v,b[j] as z] => u*v+z;
+        letTensor out : Vec 3 := ∑ᵀ (j) over [q,a[j] as v,b[j] as z] => q*v+z;
         yieldTensors [out])
 
 /-- The complete centre-plus-tangents field for this finite profile encoding.

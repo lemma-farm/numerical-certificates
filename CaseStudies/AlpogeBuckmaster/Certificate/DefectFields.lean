@@ -18,9 +18,9 @@ def centre (k : Nat) :
     letTensor laplacian : V3 := ∑ᵀ (i) over [hess[i,j,j] as a] => a;
     letTensor force : V3 := ∑ᵀ (i) over [lam[l] as t,act[l,i] as v] => t*v;
     letTensor defect : V3 :=
-      ∑ᵀ (i) over [freq[] as t,dtW[i] as d,w[i] as v,transport[i] as a,
+      ∑ᵀ (i) over [freq,dtW[i] as d,w[i] as v,transport[i] as a,
         laplacian[i] as h,force[i] as f,gradPressure[i] as p,kinetic[i] as b] =>
-        t*d+v/2+a-h+f+p-b;
+        freq*d+v/2+a-h+f+p-b;
     yieldTensors [defect]
 
 /-- Linear defect of one parameter tangent, including the gradient of W · Wi. -/
@@ -35,9 +35,9 @@ def linear (k : Nat) :
     letTensor laplacian : V3 := ∑ᵀ (i) over [hessI[i,j,j] as a] => a;
     letTensor force : V3 := ∑ᵀ (i) over [lam[l] as t,act[l,i] as v] => t*v;
     letTensor defect : V3 :=
-      ∑ᵀ (i) over [freq[] as f,freqI[] as g,dtWi[i] as d,dtW[i] as e,wi[i] as v,
+      ∑ᵀ (i) over [freq,freqI,dtWi[i] as d,dtW[i] as e,wi[i] as v,
         transport[i] as a,laplacian[i] as h,force[i] as t,gradPressure[i] as p,kinetic[i] as b] =>
-        f*d+g*e+v/2+a-h+t+p-b;
+        freq*d+freqI*e+v/2+a-h+t+p-b;
     yieldTensors [defect]
 
 /-- Ordered quadratic term. Off-diagonal coefficients add both orders. -/
@@ -47,7 +47,7 @@ def quadratic : TensorMap [R0,V3,V3,V3,J3,J3] [V3] :=
       ∑ᵀ (i) over [gradL[i,j] as a,gradI[j,i] as b,gradL[j,i] as c,
         wi[j] as u,wl[j] as v] => a*u-(b*v+c*u)/2;
     letTensor defect : V3 :=
-      ∑ᵀ (i) over [freqI[] as f,dtWl[i] as d,spatial[i] as s] => f*d+s;
+      ∑ᵀ (i) over [freqI,dtWl[i] as d,spatial[i] as s] => freqI*d+s;
     yieldTensors [defect]
 
 end AlpogeBuckmaster.Translation.DefectFields
