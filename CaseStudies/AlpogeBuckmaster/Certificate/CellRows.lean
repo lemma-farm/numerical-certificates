@@ -1,0 +1,87 @@
+import Certificate.CellPolynomials
+import Certificate.ComplexNode
+
+namespace AlpogeBuckmaster.Translation.CellRows
+open NumericalCertificates CellPolynomials ComplexNode RealNode
+open TensorMap (pipeMaps pairMaps)
+
+/-- One tested label on one physical cell. The first four complex slots store
+the real endpoints in their real parts. The remaining entries are the finite
+complex test coefficients, in test/component/radial/vertical order. -/
+abbrev Data (tests d : Nat) := CVec (4 + tests*3*(d+1)*(d+1))
+abbrev Coeff (tests d : Nat) : TensorTy := ⟨.complex,[tests,3,d+1,d+1]⟩
+abbrev Tests (tests : Nat) := [R0,R0,R0,CVec tests]
+
+private def endpoint (w : Slot Γ (CVec n)) (idx : Nat) : Step Γ R0 :=
+  ∑ᵀ over [w[i]] => δ[i, .integer idx]*w.re
+
+def coefficients (tests d : Nat) (w : Slot Γ (Data tests d)) : Step Γ (Coeff tests d) :=
+  ∑ᵀ (t,c,p,q) over [w[j]] =>
+    let side : Expr _ .int := .integer (d+1)
+    Expr.toComplex (δ[j, 4+((t*3+c)*side+p)*side+q]) * w
+
+abbrev Inputs (tests d : Nat) := [Coeff tests d,R0,R0,R0,R0,R0,R0,R0,CVec tests]
+
+def unpack (tests d : Nat) : TensorMap (Data tests d :: Tests tests) (Inputs tests d) :=
+  tensorMap [w,ε,r,z,v] =>
+    letTensor lo : R0 := endpoint w 0;
+    letTensor hi : R0 := endpoint w 1;
+    letTensor bottom : R0 := endpoint w 2;
+    letTensor top : R0 := endpoint w 3;
+    letTensor a : Coeff tests d := coefficients tests d w;
+    yieldTensors [a,lo,hi,bottom,top,ε,r,z,v]
+
+private def monomial (x : Expr V .real) (p : Expr V .int) : Expr V .real := x ^ NatExpr.ofInt p
+
+/-- The value and the two derivatives in the solenoidal condition all use the
+same polynomial. The factor p (or q) kills the derivative of a constant. -/
+def fieldChecks (tests d : Nat) (azimuth : ℤ) (axisCell : Bool) :
+    TensorMap (Inputs tests d) [R0,R0,R0,R0,Vec tests,Vec tests,Vec tests] :=
+  tensorMap [a,lo,hi,bottom,top,ε,r,z,_v] =>
+    letTensor radialLo : R0 := ∑ᵀ over [lo,ε] => if axisCell then ε-|lo| else lo;
+    letTensor radialWidth : R0 := ∑ᵀ over [lo,hi] => hi-lo;
+    letTensor verticalLo : R0 := ∑ᵀ over [bottom,ε] => bottom+ε;
+    letTensor verticalWidth : R0 := ∑ᵀ over [bottom,top] => top-bottom;
+    letTensor u : R0 := ∑ᵀ over [r,lo,hi] => (2*r-lo-hi)/(hi-lo);
+    letTensor v : R0 := ∑ᵀ over [z,bottom,top] => (2*z-bottom-top)/(top-bottom);
+    letTensor div : CVec tests := ∑ᵀ (i) over [a[i,c,p,q],r,u,v,radialWidth,verticalWidth] =>
+      let up := monomial u p
+      let vq := monomial v q
+      let ur := (Expr.toReal p)*monomial u (p-1)*2/radialWidth
+      let vz := (Expr.toReal q)*monomial v (q-1)*2/verticalWidth
+      let realPart := δ[c,0]*(r*ur+up)*vq + δ[c,2]*r*up*vz
+      let imagPart := Expr.toReal (δ[c,1] * Expr.integer azimuth)*up*vq
+      a * Expr.pair realPart imagPart;
+    letTensor divZero : Vec tests := ∑ᵀ (i) over [div[i],ε] => ε-|div|;
+    letTensor traces : CMat tests 2 := ∑ᵀ (i,c) over [a[i,c,p,q],v] =>
+      a * Expr.toComplex (monomial (-1) p * monomial v q);
+    letTensor radialTrace : Vec tests := ∑ᵀ (i) over [traces[i,c],ε] =>
+      δ[c,0] * (if axisCell then ε-|traces| else ε);
+    letTensor angularTrace : Vec tests := ∑ᵀ (i) over [traces[i,c],ε] =>
+      δ[c,1] * (if axisCell then ε-|traces| else ε);
+    yieldTensors [radialLo,radialWidth,verticalLo,verticalWidth,divZero,radialTrace,angularTrace]
+
+/-- On a unit vector the extra term vanishes, so strict positivity tests the
+Hermitian Gram form in every direction. For a zero-dimensional block it is 1. -/
+def gramCheck (tests d : Nat) : TensorMap (Inputs tests d) [R0] :=
+  let args : TensorMap (Inputs tests d) [Coeff tests d,R0,R0,R0,R0] :=
+    tensorMap [a,lo,hi,bottom,top,_ε,_r,_z,_v] => yieldTensors [a,lo,hi,bottom,top]
+  let vec : TensorMap (Inputs tests d) [CVec tests] :=
+    tensorMap [_a,_lo,_hi,_bottom,_top,_ε,_r,_z,v] => yieldTensors [v]
+  pipeMaps (pairMaps (pipeMaps args (testBlockMatrix tests d d)) vec) (tensorMap [g,v] =>
+    letTensor form : R0 := ∑ᵀ over [v[i] as x,g[i,j],v[j] as y] =>
+      (Expr.pair x.re (-x.im) * g * y).re;
+    letTensor sq : R0 := ∑ᵀ over [v[i]] => v.re^2 + v.im^2;
+    letTensor margin : R0 := ∑ᵀ over [form,sq] => form + |1-sq|;
+    yieldTensors [margin])
+
+/-- One coefficient witness for the cell geometry, the pointwise row conditions
+and the positive-definite test block. The physical point and complex test
+vector are universally quantified. The azimuth is the paper's signed mι₁. -/
+def certificate (tests d : Nat) (azimuth : ℤ) (axisCell : Bool) :
+    Certificate (Data tests d) (Tests tests) where
+  premise := ⟨[[]],tensorMap [_w,ε,_r,_z,_v] => yieldTensors [ε]⟩
+  conclusion := ⟨[[],[],[],[],[tests],[tests],[tests],[]],
+    pipeMaps (unpack tests d) (pairMaps (fieldChecks tests d azimuth axisCell) (gramCheck tests d))⟩
+
+end AlpogeBuckmaster.Translation.CellRows

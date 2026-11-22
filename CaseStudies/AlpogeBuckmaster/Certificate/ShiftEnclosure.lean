@@ -51,15 +51,18 @@ private def flags (s : Layout) : Step Γ (Flags (k s)) :=
     (List.finRange (k s)).foldl (fun acc j =>
       if s.adjoint j then acc + δ[i, .integer j.val] else acc) 0
 
-private def domain (s : Layout) : TensorMap (Args s) [Vec (k s)] :=
-  let prepare : TensorMap (Args s) [Flags (k s),Vec (k s),Vec (k s),R0,Vec (k s)] :=
-    tensorMap [w,_ε,z,_σ,_y,_h] =>
+def projectSeed (s : Layout) : TensorMap [Data s,Vec (k s)] [Vec (k s)] :=
+  let prepare : TensorMap [Data s,Vec (k s)] [Flags (k s),Vec (k s),Vec (k s),R0,Vec (k s)] :=
+    tensorMap [w,z] =>
       letTensor adj : Flags (k s) := flags s;
       letTensor radius : Vec (k s) := slice w (offRadius s);
       letTensor scale : Vec (k s) := slice w (offScale s);
       letTensor stiff : R0 := readAt w ScalarField.stiffRadius.column;
       yieldTensors [adj,radius,scale,stiff,z]
   pipeMaps prepare (Parameters.project (k s))
+
+def domain (s : Layout) : TensorMap (Args s) [Vec (k s)] :=
+  pipeMaps (tensorMap [w,_ε,z,_σ,_y,_h] => yieldTensors [w,z]) (projectSeed s)
 
 def normSq (v : Slot Γ (Vec 3)) : Step Γ R0 :=
   ∑ᵀ over [v[i] as z] => z^2
@@ -86,7 +89,7 @@ def positions (s : Layout) : TensorMap (Args s) [Vec 3,Vec 3,R0] :=
 
 /-- Both differences at one common query. The reference uses its own finite
 coefficients; its static parameter dimension is zero. -/
-private def differences (s : Layout) : TensorMap (Query s) [Vec 3,Vec 3] :=
+def differences (s : Layout) : TensorMap (Query s) [Vec 3,Vec 3] :=
   let refArgs : TensorMap (Query s) [reference s,Vec 0,R0,Vec 3] := tensorMap [w,_q,σ,y] =>
     letTensor block : reference s := slice w (offRef s);
     letTensor z : Vec 0 := ∑ᵀ (i) over [] => 0;
@@ -107,7 +110,7 @@ private def differences (s : Layout) : TensorMap (Query s) [Vec 3,Vec 3] :=
 
 private abbrev PackedQuery (s : Layout) := [Vec (k s),Data s,R0,R0,Vec 3,Vec 3,R0]
 
-private def evaluated (s : Layout) : TensorMap (Args s)
+def evaluated (s : Layout) : TensorMap (Args s)
     [Vec 3,Vec 3,Vec 3,Vec 3,Data s,R0,Vec 3,R0] :=
   let env : TensorMap (Args s) [Data s,R0,R0] := tensorMap [w,ε,_z,σ,_y,_h] => yieldTensors [w,ε,σ]
   let pack := pairMaps (domain s) (pairMaps env (positions s))
@@ -133,26 +136,34 @@ def envelope (m : Nat) (b knots : Slot Γ (Vec (m+2))) (r : Slot Γ R0) : Step �
 def distance (a b : Slot Γ (Vec 3)) : Step Γ R0 :=
   ∑ᵀ over [a[i] as v,b[i] as u] => (v-u)^2
 
-private def pointwise (s : Layout) : TensorMap (Args s) [R0,R0,R0,R0] :=
-  pipeMaps (evaluated s) (tensorMap [fc,fb,fcEnd,fbEnd,w,ε,y,len] =>
+abbrev MarginInputs := [R0,R0,R0,R0,Vec 3,Vec 3,Vec 3,Vec 3,R0,R0]
+
+/-- Read both uniform limits and evaluate both radial bounds at the same base point. -/
+def prepareMargins (s : Layout) : TensorMap
+    [Vec 3,Vec 3,Vec 3,Vec 3,Data s,R0,Vec 3,R0] MarginInputs :=
+  tensorMap [fc,fb,fcEnd,fbEnd,w,ε,y,len] =>
     letTensor cSup : R0 := readAt w ScalarField.centreSup.column;
     letTensor bSup : R0 := readAt w ScalarField.boxSup.column;
     letTensor rr : R0 := normSq y;
     letTensor r : R0 := ∑ᵀ over [rr] => Expr.sqrt rr;
-    letTensor cs : R0 := normSq fc;
-    letTensor bs : R0 := normSq fb;
-    letTensor cm : R0 := ∑ᵀ over [cs,cSup,ε] => cSup-Expr.sqrt cs+ε;
-    letTensor bm : R0 := ∑ᵀ over [bs,bSup,ε] => bSup-Expr.sqrt bs+ε;
     letTensor knots : Vec (n s) := slice w (offKnot s);
     letTensor cb : Vec (n s) := slice w (offCentre s);
     letTensor bb : Vec (n s) := slice w (offBox s);
     letTensor ce : R0 := envelope s.shells cb knots r;
     letTensor be : R0 := envelope s.shells bb knots r;
+    yieldTensors [cSup,bSup,ce,be,fc,fb,fcEnd,fbEnd,len,ε]
+
+def pointwiseMargins : TensorMap MarginInputs [R0,R0,R0,R0] :=
+  tensorMap [cSup,bSup,ce,be,fc,fb,fcEnd,fbEnd,len,ε] =>
+    letTensor cs : R0 := normSq fc;
+    letTensor bs : R0 := normSq fb;
     letTensor cd : R0 := distance fc fcEnd;
     letTensor bd : R0 := distance fb fbEnd;
+    letTensor cm : R0 := ∑ᵀ over [cs,cSup,ε] => cSup-Expr.sqrt cs+ε;
+    letTensor bm : R0 := ∑ᵀ over [bs,bSup,ε] => bSup-Expr.sqrt bs+ε;
     letTensor cg : R0 := ∑ᵀ over [ce,len,cd,ε] => ce*len-Expr.sqrt cd+ε;
     letTensor bg : R0 := ∑ᵀ over [be,len,bd,ε] => be*len-Expr.sqrt bd+ε;
-    yieldTensors [cm,bm,cg,bg])
+    yieldTensors [cm,bm,cg,bg]
 
 /-- For p=2 or 3, bound each shell by its larger endpoint. The exterior
 integral is 4π b^p R³/(2p-3), using Euclidean volume in dimension three. -/
@@ -214,7 +225,7 @@ def frameChecks (s : Layout) : Region (Data s) (Tests s) :=
     (pipeMaps normArgs (Parameters.stiffNorm (k s))))⟩
 
 def pointwiseChecks (s : Layout) : Region (Data s) (Tests s) :=
-  ⟨[[],[],[],[]],pointwise s⟩
+  ⟨[[],[],[],[]],pipeMaps (evaluated s) (pipeMaps (prepareMargins s) pointwiseMargins)⟩
 
 /-- One witness for the shift estimates and the scalar tests that consume
 them. Test inputs are positive slack, an unrestricted parameter seed, time,

@@ -19,8 +19,16 @@ def evaluate (deg : Nat) :
     yieldTensors [value]
 
 /-- Exact integral of u^n over [-1,1] for nonnegative integer n. -/
-private def moment (n : Expr V .int) : Expr V .real :=
+def moment (n : Expr V .int) : Expr V .real :=
   2 * Expr.toReal (δ[n % 2]) / Expr.toReal (n + 1)
+
+/-- The radial moment includes the cylindrical Jacobian r. -/
+def radialMoments (degree : Nat) (lo hi : Slot Γ R0) : Step Γ ⟨.real,[degree+1,degree+1]⟩ :=
+  ∑ᵀ (p,q) over [lo,hi] =>
+    ((hi-lo)/2) * (((hi+lo)/2) * moment (p+q) + ((hi-lo)/2) * moment (p+q+1))
+
+def verticalMoments (degree : Nat) (lo hi : Slot Γ R0) : Step Γ ⟨.real,[degree+1,degree+1]⟩ :=
+  ∑ᵀ (p,q) over [lo,hi] => ((hi-lo)/2) * moment (p+q)
 
 /-- RowValues.testBlockMatrix on a rectangle with increasing endpoints.
 The shape axes of coef are test, vector component, radial degree, vertical degree.
@@ -30,11 +38,8 @@ def testBlockMatrix (tests dr dz : Nat) :
     TensorMap [⟨.complex,[tests,3,dr+1,dz+1]⟩, R0, R0, R0, R0]
       [⟨.complex,[tests,tests]⟩] :=
   tensorMap [coef, rLo, rHi, zLo, zHi] =>
-    letTensor radial : ⟨.real,[dr+1,dr+1]⟩ :=
-      ∑ᵀ (p,q) over [rLo, rHi] =>
-        ((rHi-rLo)/2) * (((rHi+rLo)/2) * moment (p+q) + ((rHi-rLo)/2) * moment (p+q+1));
-    letTensor vertical : ⟨.real,[dz+1,dz+1]⟩ :=
-      ∑ᵀ (p,q) over [zLo, zHi] => ((zHi-zLo)/2) * moment (p+q);
+    letTensor radial : ⟨.real,[dr+1,dr+1]⟩ := radialMoments dr rLo rHi;
+    letTensor vertical : ⟨.real,[dz+1,dz+1]⟩ := verticalMoments dz zLo zHi;
     letTensor gram : ⟨.complex,[tests,tests]⟩ :=
       ∑ᵀ (i,j) over [coef[j,c,p,s] as a, coef[i,c,q,t] as b,
         radial[p,q] as u, vertical[s,t] as v] =>
