@@ -12,13 +12,15 @@ abbrev Data (tests d : Nat) := CVec (4 + tests*3*(d+1)*(d+1))
 abbrev Coeff (tests d : Nat) : TensorTy := ⟨.complex,[tests,3,d+1,d+1]⟩
 abbrev Tests (tests : Nat) := [R0,R0,R0,CVec tests]
 
-private def endpoint (w : Slot Γ (CVec n)) (idx : Nat) : Step Γ R0 :=
+def endpoint (w : Slot Γ (CVec n)) (idx : Nat) : Step Γ R0 :=
   ∑ᵀ over [w[i]] => δ[i, .integer idx]*w.re
 
-def coefficients (tests d : Nat) (w : Slot Γ (Data tests d)) : Step Γ (Coeff tests d) :=
+def coefficientsAt (tests d offset : Nat) (w : Slot Γ (CVec width)) : Step Γ (Coeff tests d) :=
   ∑ᵀ (t,c,p,q) over [w[j]] =>
     let side : Expr _ .int := .integer (d+1)
-    Expr.toComplex (δ[j, 4+((t*3+c)*side+p)*side+q]) * w
+    Expr.toComplex (δ[j, Expr.integer offset+((t*3+c)*side+p)*side+q]) * w
+
+abbrev coefficients (tests d : Nat) (w : Slot Γ (Data tests d)) := coefficientsAt tests d 4 w
 
 abbrev Inputs (tests d : Nat) := [Coeff tests d,R0,R0,R0,R0,R0,R0,R0,CVec tests]
 

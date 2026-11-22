@@ -4,6 +4,19 @@ import NumericalCertificates.Auxiliary
 namespace AlpogeBuckmaster.Translation.CellRows
 open NumericalCertificates
 
+/-- Reading an endpoint uses the real part of its shared complex witness slot. -/
+theorem endpoint_eval (src : Slot Γ (ComplexNode.CVec n)) (env : Tuple Tensor Γ) (j : Fin n)
+    (o : Coord []) : (endpoint src j.val).eval env o = (env.get src (vecCoord j)).re := by
+  change (∑ u : Coord [n], (((if (u 0).val-(j.val : ℤ)=0 then 1 else 0 : ℤ) : ℝ) * (env.get src u).re)) = _
+  rw [sumVector]
+  change (∑ i : Fin n, (((if i.val-(j.val : ℤ)=0 then 1 else 0 : ℤ) : ℝ) * (env.get src (vecCoord i)).re)) = _
+  rw [Finset.sum_eq_single j]
+  · simp
+  · intro i _ hij
+    have h : (i.val : ℤ) ≠ j.val := by exact_mod_cast (fun e => hij (Fin.ext e) : i.val ≠ j.val)
+    simp [sub_eq_zero,h]
+  · simp
+
 private theorem append_digit {i m k n : ℕ} (hi : i < m) (hk : k < n) : i*n+k < m*n := by
   calc
     i*n+k < i*n+n := Nat.add_lt_add_left hk _
