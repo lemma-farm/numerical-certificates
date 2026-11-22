@@ -40,7 +40,7 @@ private abbrev Args (s : Layout) := Data s :: Tests s
 private def readAt (w : Slot Γ (Vec m)) (j : Nat) : Step Γ R0 :=
   ∑ᵀ over [w[i] as v] => δ[i, .integer j]*v
 
-private def slice (w : Slot Γ (Vec m)) (offset : Nat) : Step Γ (Vec l) :=
+def slice (w : Slot Γ (Vec m)) (offset : Nat) : Step Γ (Vec l) :=
   ∑ᵀ (i) over [w[j] as v] => δ[j, .integer offset+i]*v
 
 private def maxR (a b : Expr V .real) := (a+b+|a-b|)/2
@@ -118,7 +118,7 @@ private def evaluated (s : Layout) : TensorMap (Args s)
 
 /-- Linear interpolation on [Rᵢ,Rᵢ₊₁], continued by b_last*(R_last/r)^2.
 Differences of clipped coordinates avoid any test on a real-valued index. -/
-private def envelope (m : Nat) (b knots : Slot Γ (Vec (m+2))) (r : Slot Γ R0) : Step Γ R0 :=
+def envelope (m : Nat) (b knots : Slot Γ (Vec (m+2))) (r : Slot Γ R0) : Step Γ R0 :=
   ∑ᵀ over [b[i] as v,knots[j] as lo,knots[l] as hi,r] =>
     let u := minR 1 (maxR 0 ((r-lo)/(hi-lo)))
     let start := δ[i, 0] * δ[j, 0] * δ[l, 0]
@@ -153,7 +153,7 @@ private def pointwise (s : Layout) : TensorMap (Args s) [R0,R0,R0,R0] :=
 
 /-- For p=2 or 3, bound each shell by its larger endpoint. The exterior
 integral is 4π b^p R³/(2p-3), using Euclidean volume in dimension three. -/
-private def mass (m p : Nat) (knots b : Slot Γ (Vec (m+2))) : Step Γ R0 :=
+def mass (m p : Nat) (knots b : Slot Γ (Vec (m+2))) : Step Γ R0 :=
   ∑ᵀ over [knots[i] as r,knots[j] as s,b[i] as a,b[j] as c] =>
     4*Expr.pi*(δ[j, i+1] * (s^3-r^3) * (maxR a c)^p / 3 +
       δ[i, .integer (m+1)]*δ[j, i] * r^3*a^p/Expr.toReal (.integer (2*p-3)))

@@ -92,7 +92,7 @@ private def vecEquiv (n : Nat) : Fin n ≃ Coord [n] where
     funext a
     exact Fin.cases rfl (fun b => Fin.elim0 b) a
 
-private theorem sumVector {n : Nat} (f : Coord [n] → ℝ) :
+theorem sumVector {n : Nat} (f : Coord [n] → ℝ) :
     ∑ u, f u = ∑ i : Fin n, f (vecCoord i) := ((vecEquiv n).sum_comp f).symm
 
 private def intWeight (x y : ℤ) : ℝ := ((if x - y = 0 then 1 else 0 : ℤ) : ℝ)
