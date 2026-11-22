@@ -81,5 +81,54 @@ theorem decoded_class (t x : Axis) (w : (mesh t x).witness) (a b : ℕ)
     (ha : a ≤ t.order) (hb : b ≤ x.order) : IsJetClass a b (decode t x w.val) :=
   ⟨(decoded_axes t x w).1,(decoded_axes t x w).2,Nat.succ_le_succ ha,Nat.succ_le_succ hb⟩
 
+set_option maxHeartbeats 1400000 in
+/-- The first reflection residual forces the height knot list to be its
+negated reversal. The middle knot, when present, is consequently zero. -/
+theorem symmetric_axis (t x : Axis) (w : Tensor (Data t x)) (odd conj : Bool)
+    (pass : ∀ ε : ℝ, 0 < ε → ∀ u,
+      0 < ((reflection t x odd conj).eval (.cons w (.cons (fun _ => ε) .nil))).get .here u) :
+    IsSymmetricAxis (decode t x w).xAxis := by
+  let v := knot w (t.cells+1) x
+  let k (i : Fin (x.cells+1)) := v (vecCoord i)
+  let diff (u : Coord [x.cells+1]) :=
+    ∑ z : Coord [x.cells+1], (gate (z 0).val (u 0).val +
+      gate (z 0).val ((x.cells : ℤ)-(u 0).val)) * v z
+  have margin (i : Fin (x.cells+1)) (ε : ℝ) (he : 0 < ε) : 0 < ε-|diff (vecCoord i)| := by
+    have h := pass ε he (vecCoord i)
+    change 0 < ∑ u : Coord [x.cells+1], ∑ _ : Coord [],
+      (ε-Real.sqrt ((diff u)^2))*gate i.val (u 0).val at h
+    rw [sumVector] at h
+    have sel (a : Fin (x.cells+1)) : gate i.val a.val = if i=a then 1 else 0 := by
+      by_cases e : i=a <;> simp [gate,sub_eq_zero,e,Fin.ext_iff.symm]
+    change 0 < ∑ a : Fin (x.cells+1), ∑ _ : Coord [],
+      (ε-Real.sqrt ((diff (vecCoord a))^2))*gate i.val a.val at h
+    simpa [sel,Coord,Real.sqrt_sq_eq_abs,mul_ite] using h
+  have opposite (i : Fin (x.cells+1)) : k i + k i.rev = 0 := by
+    have zero : diff (vecCoord i) = 0 := by
+      by_contra h
+      simpa using margin i _ (abs_pos.mpr h)
+    change (∑ z : Coord [x.cells+1], (gate (z 0).val i.val +
+      gate (z 0).val ((x.cells : ℤ)-i.val))*v z) = 0 at zero
+    have rev : (x.cells : ℤ)-i.val = (i.rev.val : ℤ) := by
+      rw [Fin.val_rev]; omega
+    simpa only [rev,add_mul,Finset.sum_add_distrib,pick] using zero
+  have fits : t.cells+1+(x.cells+1) ≤ (Data t x).shape.head! := Nat.le_add_right _ _
+  have breaks : (decode t x w).xAxis.breaks = List.ofFn k := by
+    apply congrArg List.ofFn
+    funext i
+    exact (ShiftEnclosure.slice_packedEntry (.here : Slot [Data t x] _) (.cons w .nil) _ fits i).symm
+  unfold IsSymmetricAxis
+  rw [breaks]
+  apply List.ext_getElem (by simp)
+  intro j _ hj
+  let i : Fin (x.cells+1) := ⟨j,by simpa using hj⟩
+  simp only [List.getElem_reverse,List.getElem_map,List.length_map,List.length_ofFn,List.getElem_ofFn]
+  have hjrev : (⟨x.cells+1-1-j,by omega⟩ : Fin (x.cells+1)) = i.rev := by
+    apply Fin.ext
+    simp [Fin.val_rev,i]
+  rw [hjrev]
+  change -k i.rev = k i
+  linarith [opposite i]
+
 end
 end AlpogeBuckmaster.Translation.JetSpline

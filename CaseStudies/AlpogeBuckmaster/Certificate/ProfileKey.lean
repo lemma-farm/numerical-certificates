@@ -181,7 +181,7 @@ def coreCertificate (s : Layout) : Certificate (Data s) [R0] where
         (onBlock (polar s) (JetSpline.mesh s.polarT s.polarX))))
 
 
-private def conjugateRule (t x : JetSpline.Axis) (odd : Bool) : Certificate (JetSpline.Data t x) [R0] where
+def conjugateRule (t x : JetSpline.Axis) (odd : Bool) : Certificate (JetSpline.Data t x) [R0] where
   premise := ⟨[[]], tensorMap [_w,ε] => yieldTensors [ε]⟩
   conclusion := ⟨[[x.cells+1],[t.width,x.cells+1,x.depth],[t.width,x.cells,x.bubbles]],
     JetSpline.reflection t x odd true⟩
@@ -267,7 +267,7 @@ def axisEvaluate (s : Layout) (degree extraHigh : Nat) (timeLabel phaseIndex : I
   pipeMaps same (pipeMaps (pairMaps keepParts (pipeMaps args (origin s degree whole)))
     (pipeMaps (streamReduced extraHigh) cartesian))
 
-private def streamRules (t x : JetSpline.Axis) (realCoef : Bool) :
+def streamRules (t x : JetSpline.Axis) (realCoef : Bool) :
     Certificate (JetSpline.Data t x) [R0] where
   premise := ⟨[[]], tensorMap [_w,ε] => yieldTensors [ε]⟩
   conclusion :=

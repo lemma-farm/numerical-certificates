@@ -1,0 +1,131 @@
+import Translation.FieldClasses
+import Auxiliary.ShiftMesh
+
+namespace AlpogeBuckmaster.Translation.ProfileKey
+open NumericalCertificates RealNode Breakdown.CertCell.GivenShape
+noncomputable section
+
+attribute [local irreducible] Region.Mem
+
+private theorem stream_sym (t x : JetSpline.Axis) (realCoef : Bool) (v : Tensor (JetSpline.Data t x))
+    (h : ∀ ε : ℝ, 0 < ε → (streamRules t x realCoef).conclusion.Mem v (.cons (fun _ => ε) .nil)) :
+    IsSymmetricAxis (JetSpline.decode t x v).xAxis := by
+  apply JetSpline.symmetric_axis t x v true false
+  intro ε he
+  have pass := h ε he
+  cases realCoef <;> simp only [streamRules,Bool.false_eq_true,↓reduceIte,Region.inter_mem] at pass <;>
+    (have h := pass.1; unfold Region.Mem at h; exact h.1)
+
+private theorem axis_sym (s : Layout) (d : ℕ) (l j : ℤ) (whole : Bool) (ht hx)
+    (w : (axisCertificate s d l j whole ht hx).witness) :
+    IsSymmetricAxis (JetSpline.decode s.radialT s.radialX (block w.val (radial s) _)).xAxis ∧
+    IsSymmetricAxis (JetSpline.decode s.polarT s.polarX (block w.val (polar s) _)).xAxis := by
+  have pass (ε : ℝ) (he : 0 < ε) := w.property (.cons (fun _ => ε) .nil)
+    (by unfold Region.Mem; exact ⟨fun _ => he,trivial⟩)
+  simp only [axisCertificate,Region.inter_mem] at pass
+  exact ⟨stream_sym _ _ _ _ (fun ε he => block_pass _ _ _ _ (pass ε he).2.2.1),
+    stream_sym _ _ _ _ (fun ε he => block_pass _ _ _ _ (pass ε he).2.2.2)⟩
+
+private theorem conj_sym (s : Layout) (k : Key) (hm hr hp)
+    (w : (nonaxisCertificate s k hm hr hp).witness) (fixed : 2*k.timeLabel=k.azimuth ∧ k.phaseIndex=0) :
+    IsSymmetricAxis (JetSpline.decode s.radialT s.radialX (block w.val (radial s) _)).xAxis ∧
+    IsSymmetricAxis (JetSpline.decode s.polarT s.polarX (block w.val (polar s) _)).xAxis := by
+  obtain ⟨v,ok⟩ := w
+  dsimp only [nonaxisCertificate] at ok
+  rw [ite_eq_left fixed] at ok
+  have pass (ε : ℝ) (he : 0 < ε) := ok (.cons (fun _ => ε) .nil)
+    (by unfold Region.Mem; exact ⟨fun _ => he,trivial⟩)
+  simp only [Region.inter_mem] at pass
+  constructor
+  · apply JetSpline.symmetric_axis _ _ _ false true
+    intro ε he
+    have h := block_pass _ _ _ _ (pass ε he).2.1
+    unfold Region.Mem at h
+    exact h.1
+  · apply JetSpline.symmetric_axis _ _ _ true true
+    intro ε he
+    have h := block_pass _ _ _ _ (pass ε he).2.2
+    unfold Region.Mem at h
+    exact h.1
+
+/-- The extra complex axis coefficient of a self-negative key has zero imaginary part. -/
+private theorem axis_im_zero (s : Layout) (d : ℕ) (whole : Bool) (ht hx)
+    (w : (axisCertificate s d 0 0 whole ht hx).witness) :
+    ShiftEnclosure.packedEntry w.val (Data s).shape.head! 1 = 0 := by
+  let a := (Data s).shape.head!
+  let im := (ShiftEnclosure.readAt (.here : Slot [AxisData s d] _) (a+1)).eval (.cons w.val .nil)
+  have valIm (u : Coord []) : im u = ShiftEnclosure.packedEntry w.val a 1 := by
+    simpa only [im,Tuple.get,ShiftEnclosure.packedEntry,Nat.zero_add] using
+      ShiftEnclosure.readAt_eval (.here : Slot [AxisData s d] _) (a+1) (.cons w.val .nil) u
+  by_contra hne
+  let ε := |ShiftEnclosure.packedEntry w.val a 1|
+  have he : 0 < ε := abs_pos.mpr hne
+  have pass := w.property (.cons (fun _ => ε) .nil) (by unfold Region.Mem; exact ⟨fun _ => he,trivial⟩)
+  simp only [axisCertificate,Region.inter_mem] at pass
+  have ex := pass.1
+  unfold Region.Mem at ex
+  have h := ex.2.2.1 (fun i => Fin.elim0 i)
+  change 0 < ∑ u : Coord [], ∑ _ : Coord [], (ε-Real.sqrt ((im u)^2)) at h
+  simp [valIm,Real.sqrt_sq_eq_abs,ε,Coord] at h
+
+end
+end AlpogeBuckmaster.Translation.ProfileKey
+
+namespace AlpogeBuckmaster.Translation.ProfileField
+open NumericalCertificates Breakdown.CertCell.GivenShape
+noncomputable section
+
+/-- Knot reversal for the two axis splines and for the two nonaxis splines
+when conjugate reflection fixes the key, on the paper's actual lookup. -/
+theorem givenJets_symmetric_axes (c : Chart) (rs : List Member) (w : (certificate c rs).witness)
+    (k : FieldKey) (hk : k ∈ (givenJets c rs w.val).keys) :
+    let J := (givenJets c rs w.val).data k
+    (k.label.1 = 0 → IsSymmetricAxis J.stream.xAxis ∧ IsSymmetricAxis J.swirl.xAxis) ∧
+    (k.label.1 ≠ 0 → k.flipKey.negKey = k →
+      IsSymmetricAxis J.radial.xAxis ∧ IsSymmetricAxis J.polar.xAxis) := by
+  simp only [givenJets_keys,List.mem_toFinset,List.mem_map] at hk
+  obtain ⟨r,member,rfl⟩ := hk
+  obtain ⟨pre,post,rfl⟩ := List.mem_iff_append.mp member
+  dsimp only
+  rw [givenJets_at]
+  cases r with
+  | axis g high l j ht hx =>
+    exact ⟨fun _ => ProfileKey.axis_sym (layout c g) c.originDegree l j c.wholeOrigin ht hx
+      (memberWitness c pre _ post w),fun h => (h rfl).elim⟩
+  | nonaxis g k hm hr hp =>
+    refine ⟨fun h => (hm h).elim,fun _ fixed => ?_⟩
+    have time := congrArg (fun q : FieldKey => q.label.2) fixed
+    have phase := congrArg FieldKey.phaseIndex fixed
+    change -(k.timeLabel-k.azimuth)=k.timeLabel at time
+    change -k.phaseIndex=k.phaseIndex at phase
+    exact ProfileKey.conj_sym (layout c g) k hm hr hp (memberWitness c pre _ post w) (by omega)
+
+/-- Reality of the extra axis coefficient in the paper's self-conjugacy condition. -/
+theorem givenJets_axisCoef_conj (c : Chart) (rs : List Member) (w : (certificate c rs).witness)
+    (k : FieldKey) (hk : k ∈ (givenJets c rs w.val).keys) (self : k.negKey = k) :
+    let a := ((givenJets c rs w.val).data k).axisCoef
+    starRingEnd ℂ a = a := by
+  simp only [givenJets_keys,List.mem_toFinset,List.mem_map] at hk
+  obtain ⟨r,member,rfl⟩ := hk
+  obtain ⟨pre,post,rfl⟩ := List.mem_iff_append.mp member
+  dsimp only
+  rw [givenJets_at]
+  cases r with
+  | nonaxis => exact map_zero _
+  | axis g high l j ht hx =>
+    have hl := congrArg (fun q : FieldKey => q.label.2) self
+    have hj := congrArg FieldKey.phaseIndex self
+    change -l=l at hl
+    change -j=j at hj
+    obtain rfl : l=0 := by omega
+    obtain rfl : j=0 := by omega
+    have im := ProfileKey.axis_im_zero (layout c g) c.originDegree c.wholeOrigin ht hx
+      (memberWitness c pre (.axis g high 0 0 ht hx) post w)
+    apply Complex.ext
+    · rfl
+    · change -_ = _
+      rw [show ((Member.axis g high 0 0 ht hx).paperJets c
+        (memberWitness c pre _ post w).val).axisCoef.im = 0 from im,neg_zero]
+
+end
+end AlpogeBuckmaster.Translation.ProfileField

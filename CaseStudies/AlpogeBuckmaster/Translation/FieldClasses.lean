@@ -10,7 +10,7 @@ def block (w : Tensor (Vec m)) (offset n : ℕ) : Tensor (Vec n) :=
 
 attribute [local irreducible] Region.Mem
 
-private theorem block_pass (c : Certificate (Vec n) [R0]) (offset : ℕ)
+theorem block_pass (c : Certificate (Vec n) [R0]) (offset : ℕ)
     (v : Tensor (Vec m)) (ε : Tensor R0)
     (h : (onBlock (width:=m) offset c).Mem v (.cons ε .nil)) :
     c.conclusion.Mem (block v offset n) (.cons ε .nil) := by
