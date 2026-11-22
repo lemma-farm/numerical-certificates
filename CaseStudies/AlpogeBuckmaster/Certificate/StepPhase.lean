@@ -8,13 +8,13 @@ cell-major polynomial table. The step edge is the first interior knot.
 Consecutive zero cells below the desired edge can be merged. -/
 abbrev Data (n d : Nat) := Vec (1 + (n+3) + (n+2)*(d+1))
 
-private def lengthSlot (w : Slot Γ (Data n d)) : Step Γ R0 :=
+def lengthSlot (w : Slot Γ (Data n d)) : Step Γ R0 :=
   ∑ᵀ over [w[h] as a] => δ[h, 0] * a
 
-private def knotsSlot (w : Slot Γ (Data n d)) : Step Γ (Vec (n+3)) :=
+def knotsSlot (w : Slot Γ (Data n d)) : Step Γ (Vec (n+3)) :=
   ∑ᵀ (i) over [w[h] as a] => δ[h, 1+i] * a
 
-private def coeffSlot (w : Slot Γ (Data n d)) : Step Γ (Mat (n+2) (d+1)) :=
+def coeffSlot (w : Slot Γ (Data n d)) : Step Γ (Mat (n+2) (d+1)) :=
   ∑ᵀ (i,p) over [w[h] as a] =>
     δ[h, .integer (n+4) + .integer (d+1)*i + p] * a
 
@@ -58,15 +58,58 @@ def certificate (n d : Nat) : Certificate (Data n d) [R0] where
       letTensor v2 : Vec (n+1) := joinCheck j2 ε;
       yieldTensors [L, gap, start, stop, zero, one, v0, v1, v2]⟩
 
-/-- An antiderivative for t^p / (t*(1-t)) on (0,1). For p≥1 subtract
-the truncated logarithm series through degree p-1 from -log(1-t). -/
-private def primitive (d : Nat) (p : Expr V .int) (x : Expr V .real) : Expr V .real :=
-  let series := (List.range d).foldl (fun (acc : Expr V .real) k =>
-    let j : Nat := k+1
+def primitiveSeries (p : Expr V .int) (x : Expr V .real) : ℕ → Expr V .real
+  | 0 => 0
+  | k+1 =>
+    let j := k+1
     let diff := 2 * Expr.toReal (p - .integer j) - 1
     let positive := (|diff| + diff) / (2 * |diff|)
-    acc + positive * x ^ j / Expr.toReal (.integer j)) 0
-  δ[p, 0] * Expr.log x - Expr.log (1-x) - series
+    primitiveSeries p x k + positive * x^j / Expr.toReal (.integer j)
+
+/-- An antiderivative for t^p / (t*(1-t)) on (0,1). -/
+def primitive (d : ℕ) (p : Expr V .int) (x : Expr V .real) : Expr V .real :=
+  δ[p,0] * Expr.log x - Expr.log (1-x) - primitiveSeries p x d
+
+/-- Integrate each cell polynomial between its lower knot and clipped endpoint. -/
+def valueStep (c : Slot Γ (Mat (n+2) (d+1))) (lo stop : Slot Γ (Vec (n+1))) : Step Γ R0 :=
+  ∑ᵀ over [c[h,p] as z, lo[i] as a, stop[i] as b] =>
+    δ[h, i+1] * z * (primitive d p b - primitive d p a)
+
+def normalizedRadius (s L : Slot Γ R0) : Step Γ R0 :=
+  ∑ᵀ over [s,L] => Expr.sqrt s / (Expr.sqrt s + L)
+
+def endpointSlots (offset : ℕ) (k : Slot Γ (Vec (n+3))) : Step Γ (Vec (n+1)) :=
+  ∑ᵀ (i) over [k[h]] => δ[h, i + .integer offset] * k
+
+def clippedEndpoint (lo hi : Slot Γ (Vec m)) (t : Slot Γ R0) : Step Γ (Vec m) :=
+  ∑ᵀ (i) over [lo[i],hi[i],t] => maxR lo (minR hi t)
+
+abbrev IntegralInputs (n d : ℕ) := [Mat (n+2) (d+1),Vec (n+1),Vec (n+1)]
+
+abbrev ChartInputs (n d : ℕ) := [Mat (n+2) (d+1),Vec (n+3),R0,R0]
+abbrev ClipInputs (n d : ℕ) := [Mat (n+2) (d+1),Vec (n+1),Vec (n+1),R0]
+
+def tables (n d : ℕ) : TensorMap [Data n d,R0] (ChartInputs n d) :=
+  tensorMap [w,s] =>
+    letTensor L : R0 := lengthSlot (n:=n) (d:=d) w;
+    letTensor k : Vec (n+3) := knotsSlot (n:=n) (d:=d) w;
+    letTensor c : Mat (n+2) (d+1) := coeffSlot (n:=n) (d:=d) w;
+    yieldTensors [c,k,s,L]
+
+def intervals (n d : ℕ) : TensorMap (ChartInputs n d) (ClipInputs n d) :=
+  tensorMap [c,k,s,L] =>
+    letTensor t : R0 := normalizedRadius s L;
+    letTensor lo : Vec (n+1) := endpointSlots 1 k;
+    letTensor hi : Vec (n+1) := endpointSlots 2 k;
+    yieldTensors [c,lo,hi,t]
+
+def clip (n d : ℕ) : TensorMap (ClipInputs n d) (IntegralInputs n d) :=
+  tensorMap [c,lo,hi,t] =>
+    letTensor stop : Vec (n+1) := clippedEndpoint lo hi t;
+    yieldTensors [c,lo,stop]
+
+def integralInputs (n d : ℕ) : TensorMap [Data n d,R0] (IntegralInputs n d) :=
+  (tables n d).pipeMaps ((intervals n d).pipeMaps (clip n d))
 
 /-- Evaluate stepPhase L S s from the same witness. With r = sqrt s and
 t = r/(r+L), dr/r becomes dt/(t*(1-t)). The zero first cell is omitted.
@@ -75,19 +118,11 @@ The second output is the scaled slope 2*s*(stepPhase)' (s). For s>0 this
 equals S.eval t. Summing the polynomial increments recovers that value by
 continuity at the knots and the zero first cell. Both vanish at the origin. -/
 def evaluate (n d : Nat) : TensorMap [Data n d, R0] [R0, R0] :=
-  tensorMap [w, s] =>
-    letTensor L : R0 := lengthSlot (n:=n) (d:=d) w;
-    letTensor k : Vec (n+3) := knotsSlot (n:=n) (d:=d) w;
-    letTensor c : Mat (n+2) (d+1) := coeffSlot (n:=n) (d:=d) w;
-    letTensor t : R0 := ∑ᵀ over [s, L] => Expr.sqrt s / (Expr.sqrt s + L);
-    letTensor lo : Vec (n+1) := ∑ᵀ (i) over [k[h] as x] => δ[h, i+1] * x;
-    letTensor hi : Vec (n+1) := ∑ᵀ (i) over [k[h] as x] => δ[h, i+2] * x;
-    letTensor stop : Vec (n+1) := ∑ᵀ (i) over [lo[i] as a, hi[i] as b, t] =>
-      maxR a (minR b t);
-    letTensor value : R0 := ∑ᵀ over [c[h,p] as z, lo[i] as a, stop[i] as b] =>
-      δ[h, i+1] * z * (primitive d p b - primitive d p a);
+  let integrate : TensorMap (IntegralInputs n d) [R0,R0] := tensorMap [c,lo,stop] =>
+    letTensor value : R0 := valueStep c lo stop;
     letTensor scaledSlope : R0 := ∑ᵀ over [c[h,p] as z, lo[i] as a, stop[i] as b] =>
       δ[h, i+1] * z * (b ^ NatExpr.ofInt p - a ^ NatExpr.ofInt p);
-    yieldTensors [value, scaledSlope]
+    yieldTensors [value,scaledSlope]
+  TensorMap.pipeMaps (integralInputs n d) integrate
 
 end AlpogeBuckmaster.Translation.StepPhase
