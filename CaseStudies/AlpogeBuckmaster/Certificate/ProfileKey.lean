@@ -8,6 +8,9 @@ open NumericalCertificates RealNode
 abbrev C0 : TensorTy := ⟨.complex,[]⟩
 abbrev C3 : TensorTy := ⟨.complex,[3]⟩
 
+/-- Azimuthal order in the reported Appendix B example. -/
+abbrev azimuthOrder : ℕ := 19
+
 /-- Geometry for two spline components of one representative at azimuthal order
 19. In the axisymmetric branch these are stream and swirl, respectively. -/
 structure MeshLayout where
@@ -91,7 +94,7 @@ private def basePhase (s : Layout) (key : Key) : TensorMap (Prepared s) [R0,R0,R
       let h := |plane|
       let u := Expr.pair (plane.re/h) (plane.im/h)
       let v := if key.azimuth < 0 then Expr.pair u.re (-u.im) else u
-      v ^ (19*key.azimuth.natAbs) * cisR (2*Expr.pi*Expr.toReal (.integer (2*key.timeLabel-key.azimuth))*σ);
+      v ^ (azimuthOrder*key.azimuth.natAbs) * cisR (2*Expr.pi*Expr.toReal (.integer (2*key.timeLabel-key.azimuth))*σ);
     yieldTensors [phase,slope,drift,character]
 
 private def moved (key : Key) : TensorMap [R0,R0,R0,R0,R0,C0] [C0,R0] :=
@@ -126,7 +129,7 @@ private def reduced (key : Key) : TensorMap Parts Components :=
       z * Expr.toComplex (weight key t *
         (δ[j, 2] * (polarFactor x)^3 - δ[j, 0] * 6*x*(polarFactor x)^2));
     letTensor az : C0 := ∑ᵀ over [rt,ur,slope,px] =>
-      Expr.pair 0 (1 / Expr.toReal (.integer (19*key.azimuth))) * (rt + Expr.pair 2 slope * ur - px);
+      Expr.pair 0 (1 / Expr.toReal (.integer ((azimuthOrder : ℤ)*key.azimuth))) * (rt + Expr.pair 2 slope * ur - px);
     yieldTensors [ur,up,az,phase,x,y,r]
 
 private def cartesian : TensorMap Components [C3] :=

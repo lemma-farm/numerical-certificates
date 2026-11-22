@@ -5,6 +5,8 @@ namespace AlpogeBuckmaster.Translation.ShiftEnclosure
 open NumericalCertificates Breakdown Breakdown.CertCell Breakdown.CellLayerSystem MeasureTheory
 noncomputable section
 
+attribute [local irreducible] Region.Mem certificate
+
 /-- All four shift limits in the authors' statement come from the scalar prefix
 of the witness which also contains the knots and the two height tables. -/
 def decodeShift (s : Layout) (w : Tensor (Data s)) : ShiftNumbers where
@@ -32,7 +34,6 @@ theorem shift_gradient_clauses (s : Layout) (w : Tensor (Data s))
   exact ⟨fun σ => centreBound (fun x => P.field 0 σ x - D.given σ x) (centre σ),
     fun q hq σ => boxBound (fun x => P.field q σ x - P.field 0 σ x) (box q hq σ)⟩
 
-attribute [local irreducible] Region.Mem
 
 /-- Transport the four analytic shift clauses to paper data once its fields have
 been identified with the finite evaluations. A parameter seed is chosen once

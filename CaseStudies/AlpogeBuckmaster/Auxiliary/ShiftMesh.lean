@@ -4,6 +4,8 @@ namespace AlpogeBuckmaster.Translation.ShiftEnclosure
 open NumericalCertificates RealNode MeasureTheory
 noncomputable section
 
+attribute [local irreducible] collectScalars
+
 private def select (i j : ℤ) : ℝ := ((if i-j=0 then 1 else 0 : ℤ) : ℝ)
 
 private theorem select_fin (i j : Fin n) : select i.val j.val = if i=j then 1 else 0 := by
@@ -32,6 +34,7 @@ def meshTest (s : Layout) (ε : ℝ) : Tuple Tensor (Tests s) :=
   .cons (fun _ => ε) (.cons (fun _ => 0) (.cons (fun _ => 0)
     (.cons (fun _ => 0) (.cons (fun _ => 0) .nil))))
 
+attribute [local irreducible] Region.Mem in
 /-- Project the mesh and pointwise residuals of the actual assembled certificate
 on the same input bindings. -/
 theorem radial_checks_of_conclusion (s : Layout) (w : Tensor (Data s)) (x : Tuple Tensor (Tests s))

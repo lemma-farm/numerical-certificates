@@ -51,18 +51,18 @@ def ScalarField.column : ScalarField → Nat
 abbrev scalarWidth := ScalarField.rowWeightMax.column + 1
 abbrev ScalarWitness : TensorTy := ⟨.real, [scalarWidth]⟩
 
-private def readField (p : Slot Γ ScalarWitness) (f : ScalarField) : Step Γ R0 :=
+def readField (p : Slot Γ ScalarWitness) (f : ScalarField) : Step Γ R0 :=
   ∑ᵀ over [p[i] as x] => x * δ[i, .integer (Int.ofNat f.column)]
 
 private def factor (w : Expr V .real) : Expr V .real :=
   1 / Expr.sqrt (2 * Expr.pi * (2 * Expr.sqrt w))
 
-private def positiveField (f : ScalarField) : TensorMap [ScalarWitness, R0] [R0] :=
+def positiveField (f : ScalarField) : TensorMap [ScalarWitness, R0] [R0] :=
   tensorMap [p, _ε] =>
     letTensor value : R0 := readField p f;
     yieldTensors [value]
 
-private def nonnegativeField (f : ScalarField) : TensorMap [ScalarWitness, R0] [R0] :=
+def nonnegativeField (f : ScalarField) : TensorMap [ScalarWitness, R0] [R0] :=
   tensorMap [p, ε] =>
     letTensor value : R0 := readField p f;
     letTensor margin : R0 := ∑ᵀ over [value, ε] => value + ε;
@@ -212,56 +212,17 @@ private def shiftSum : TensorMap [ScalarWitness, R0] [R0] :=
         (formShift - (factor weight * centreGrad + centreSup / (2 * Expr.sqrt weight) + (2 / Expr.sqrt 3 / (2 * Expr.sqrt weight) * boxGrad + boxSup / (2 * Expr.sqrt weight)))) + ε;
     yieldTensors [residual]
 
-private def coercivityLower : TensorMap [ScalarWitness, R0] [R0] :=
-  tensorMap [p, ε] =>
-    letTensor coercivity : R0 := readField p .coercivity;
-    letTensor residual : R0 :=
-      ∑ᵀ over [coercivity, ε] =>
-        (coercivity - (3 / 50)) + ε;
-    yieldTensors [residual]
+/-- The three prescribed constants as exact rational numbers. -/
+def fixedFields : List (ScalarField × ℕ × ℕ) :=
+  [(.coercivity,3,50),(.pinWeight,1000,1),(.rowWeightMax,400*(2^18+1),2^18)]
 
-private def coercivityUpper : TensorMap [ScalarWitness, R0] [R0] :=
-  tensorMap [p, ε] =>
-    letTensor coercivity : R0 := readField p .coercivity;
-    letTensor residual : R0 :=
-      ∑ᵀ over [coercivity, ε] =>
-        ((3 / 50) - coercivity) + ε;
-    yieldTensors [residual]
-
-private def pinWeightLower : TensorMap [ScalarWitness, R0] [R0] :=
-  tensorMap [p, ε] =>
-    letTensor pinWeight : R0 := readField p .pinWeight;
-    letTensor residual : R0 :=
-      ∑ᵀ over [pinWeight, ε] =>
-        (pinWeight - (1000)) + ε;
-    yieldTensors [residual]
-
-private def pinWeightUpper : TensorMap [ScalarWitness, R0] [R0] :=
-  tensorMap [p, ε] =>
-    letTensor pinWeight : R0 := readField p .pinWeight;
-    letTensor residual : R0 :=
-      ∑ᵀ over [pinWeight, ε] =>
-        ((1000) - pinWeight) + ε;
-    yieldTensors [residual]
-
-private def rowWeightMaxLower : TensorMap [ScalarWitness, R0] [R0] :=
-  tensorMap [p, ε] =>
-    letTensor rowWeightMax : R0 := readField p .rowWeightMax;
-    letTensor residual : R0 :=
-      ∑ᵀ over [rowWeightMax, ε] =>
-        (rowWeightMax - (400 * (1 + 1 / (2 ^ 18)))) + ε;
-    yieldTensors [residual]
-
-private def rowWeightMaxUpper : TensorMap [ScalarWitness, R0] [R0] :=
-  tensorMap [p, ε] =>
-    letTensor rowWeightMax : R0 := readField p .rowWeightMax;
-    letTensor residual : R0 :=
-      ∑ᵀ over [rowWeightMax, ε] =>
-        ((400 * (1 + 1 / (2 ^ 18))) - rowWeightMax) + ε;
-    yieldTensors [residual]
-
-
-open TensorMap (Ren inlineMap)
+def fixedField (f : ScalarField) (num den : ℕ) (lower : Bool) : TensorMap [ScalarWitness,R0] [R0] :=
+  tensorMap [p,ε] =>
+    letTensor value : R0 := readField p f;
+    letTensor margin : R0 := ∑ᵀ over [value,ε] =>
+      let c := Expr.toReal (.integer num) / Expr.toReal (.integer den)
+      (if lower then value-c else c-value) + ε;
+    yieldTensors [margin]
 
 /-- Compose two tensor programs, substituting intermediate outputs as slots. -/
 abbrev pipeMaps (first : TensorMap Γ Δ) (second : TensorMap Δ Θ) : TensorMap Γ Θ :=
@@ -271,27 +232,31 @@ abbrev pipeMaps (first : TensorMap Γ Δ) (second : TensorMap Δ Θ) : TensorMap
 abbrev pairMaps (f : TensorMap Γ Δ) (g : TensorMap Γ Θ) : TensorMap Γ (Δ ++ Θ) :=
   TensorMap.pairMaps f g
 
-private def collect (r : Ren Γ Δ) (ms : List (TensorMap Γ [R0])) :
-    TensorMap Δ ((List.replicate ms.length ([] : Shape)).map fun s => ⟨.real, s⟩) :=
-  match ms with
-  | [] => .ret .nil
-  | m :: rest => inlineMap r m fun e v =>
-    inlineMap (fun i => i) (collect (fun i => e (r i)) rest) fun e' vs =>
-      .ret (.cons (e' (v.get .here)) vs)
+def positiveFields : List ScalarField := [.weight,.multiplierWeight,.coerciveTotal,.supBound,.twist]
 
-private def scalarChecks := [
-positiveField .weight, positiveField .multiplierWeight, positiveField .coerciveTotal, positiveField .supBound, positiveField .twist,
-  nonnegativeField .stiffRadius, nonnegativeField .coerciveL2, nonnegativeField .coercivePin, nonnegativeField .rowBound, nonnegativeField .gapSize,
-  nonnegativeField .formShift, nonnegativeField .actuatorBound, nonnegativeField .modelFormBound, nonnegativeField .sizeBound, nonnegativeField .stiffNorm,
-  nonnegativeField .centreSup, nonnegativeField .centreGrad, nonnegativeField .boxSup, nonnegativeField .boxGrad, weightLe,
+def nonnegativeFields : List ScalarField :=
+  [.stiffRadius,.coerciveL2,.coercivePin,.rowBound,.gapSize,.formShift,.actuatorBound,
+   .modelFormBound,.sizeBound,.stiffNorm,.centreSup,.centreGrad,.boxSup,.boxGrad]
+
+def scalarChecks :=
+  positiveFields.map positiveField ++ nonnegativeFields.map nonnegativeField ++ [weightLe,
   transferLt, totalGe, formGe, stiffInclusion, smallFirst,
   smallSecond, smallThird, coerciveL2Ge, coercivePinGe, gapSum,
-  shiftSum, coercivityLower, coercivityUpper, pinWeightLower, pinWeightUpper,
-  rowWeightMaxLower, rowWeightMaxUpper]
+  shiftSum] ++ fixedFields.flatMap (fun (f,num,den) => [fixedField f num den true, fixedField f num den false])
+
+def collectScalars (ms : List (TensorMap Γ [R0])) :
+    TensorMap Γ ((List.replicate ms.length ([] : Shape)).map fun s => ⟨.real,s⟩) :=
+  match ms with
+  | [] => .ret .nil
+  | m :: rest => by
+    simpa only [List.length_cons,List.replicate_succ,List.map_cons,List.cons_append,List.nil_append]
+      using pairMaps m (collectScalars rest)
 
 /-- One existential parameter shared by all scalar residuals. -/
-def scalarCertificate : Certificate ScalarWitness [R0] where
+def scalarChecksCertificate (ms : List (TensorMap [ScalarWitness,R0] [R0])) : Certificate ScalarWitness [R0] where
   premise := ⟨[[]], tensorMap [_p, ε] => yieldTensors [ε]⟩
-  conclusion := ⟨List.replicate scalarChecks.length [], collect (fun i => i) scalarChecks⟩
+  conclusion := ⟨List.replicate ms.length [], collectScalars ms⟩
+
+abbrev scalarCertificate := scalarChecksCertificate scalarChecks
 
 end AlpogeBuckmaster.Translation

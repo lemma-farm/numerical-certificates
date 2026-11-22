@@ -21,8 +21,8 @@ private abbrev refC (s : Layout) := { s.refChart with parameters := 0 }
 private abbrev family (s : Layout) := FamilyData s.chart s.centre s.tangents
 private abbrev reference (s : Layout) := ProfileField.Data (refC s) s.refMembers
 private abbrev offRef (s : Layout) := scalarWidth + (family s).shape.head!
-private abbrev offRadius (s : Layout) := offRef s + (reference s).shape.head!
-private abbrev offScale (s : Layout) := offRadius s + k s
+abbrev offRadius (s : Layout) := offRef s + (reference s).shape.head!
+abbrev offScale (s : Layout) := offRadius s + k s
 abbrev offStep (s : Layout) := offScale s + k s
 abbrev offKnot (s : Layout) := offStep s + 1
 private abbrev n (s : Layout) := s.shells+2
@@ -46,10 +46,11 @@ def slice (w : Slot Γ (Vec m)) (offset : Nat) : Step Γ (Vec l) :=
 private def maxR (a b : Expr V .real) := (a+b+|a-b|)/2
 private def minR (a b : Expr V .real) := (a+b-|a-b|)/2
 
-private def flags (s : Layout) : Step Γ (Flags (k s)) :=
-  ∑ᵀ (i) over [] =>
-    (List.finRange (k s)).foldl (fun acc j =>
-      if s.adjoint j then acc + δ[i, .integer j.val] else acc) 0
+def flagEntry {m : ℕ} (js : List (Fin m)) (i : Expr V .int) : Expr V .int :=
+  js.foldr (fun j acc => δ[i, .integer j.val] + acc) 0
+
+def flags (s : Layout) : Step Γ (Flags (k s)) :=
+  ∑ᵀ (i) over [] => flagEntry ((List.finRange (k s)).filter s.adjoint) i
 
 def projectSeed (s : Layout) : TensorMap [Data s,Vec (k s)] [Vec (k s)] :=
   let prepare : TensorMap [Data s,Vec (k s)] [Flags (k s),Vec (k s),Vec (k s),R0,Vec (k s)] :=
@@ -197,32 +198,42 @@ def meshChecks (s : Layout) : Region (Data s) (Tests s) :=
     letTensor bm : R0 := ∑ᵀ over [bi,bg,ε] => bg^3-bi+ε;
     yieldTensors [step,first,gaps,cn,bn,rn,sn,cm,bm]⟩
 
-private def block (s : Layout) (offset : Nat) (c : Certificate (Vec width) [R0]) :
-    Region (Data s) (Tests s) :=
-  let select : TensorMap (Args s) [Vec width,R0] := tensorMap [w,ε,_z,_σ,_y,_h] =>
+def blockArgs (s : Layout) (offset width : Nat) : TensorMap (Args s) [Vec width,R0] :=
+  tensorMap [w,ε,_z,_σ,_y,_h] =>
     letTensor data : Vec width := slice w offset;
     yieldTensors [data,ε]
-  ⟨c.conclusion.shapes,pipeMaps select c.conclusion.residuals⟩
+
+def block (s : Layout) (offset : Nat) (c : Certificate (Vec width) [R0]) :
+    Region (Data s) (Tests s) :=
+  ⟨c.conclusion.shapes,pipeMaps (blockArgs s offset width) c.conclusion.residuals⟩
+
+def framePlanes (s : Layout) (w : Slot Γ (Data s)) : Step Γ (Frame.Data (k s)) :=
+  ∑ᵀ (p,i,j) over [w[h]] =>
+    δ[h, .integer (offFrame s) + (p * .integer (k s) + i) * .integer (k s) + j] * w
+
+abbrev FrameInputs (s : Layout) := [Frame.Data (k s),Flags (k s),R0,Vec (k s),R0]
+
+def frameArgs (s : Layout) : TensorMap (Args s) (FrameInputs s) :=
+  tensorMap [w, ε, x, _σ, _y, _h] =>
+    letTensor planes : Frame.Data (k s) := framePlanes s w;
+    letTensor adj : Flags (k s) := flags s;
+    letTensor bound : R0 := readAt w ScalarField.stiffNorm.column;
+    yieldTensors [planes,adj,bound,x,ε]
+
+def inverseArgs (s : Layout) : TensorMap (FrameInputs s) [Frame.Data (k s),R0] :=
+  tensorMap [planes,_adj,_bound,_x,ε] => yieldTensors [planes,ε]
+
+def normArgs (s : Layout) : TensorMap (FrameInputs s) [Flags (k s),Mat (k s) (k s),R0,Vec (k s),R0] :=
+  tensorMap [planes,adj,bound,x,ε] =>
+    letTensor frame : Mat (k s) (k s) := Frame.plane planes 0;
+    yieldTensors [adj,frame,bound,x,ε]
 
 /-- The same pair of planes feeds the inverse residual and the stiff norm.
 The free vector ranges over all of ℝᵏ, before parameter projection. -/
 def frameChecks (s : Layout) : Region (Data s) (Tests s) :=
-  let pack : TensorMap (Args s) [Frame.Data (k s),Flags (k s),R0,Vec (k s),R0] :=
-    tensorMap [w, ε, x, _σ, _y, _h] =>
-      letTensor planes : Frame.Data (k s) := ∑ᵀ (p,i,j) over [w[h]] =>
-        δ[h, .integer (offFrame s) + (p * .integer (k s) + i) * .integer (k s) + j] * w;
-      letTensor adj : Flags (k s) := flags s;
-      letTensor bound : R0 := readAt w ScalarField.stiffNorm.column;
-      yieldTensors [planes,adj,bound,x,ε]
-  let inverseArgs := tensorMap [planes : Frame.Data (k s), _adj : Flags (k s), _bound : R0,
-      _x : Vec (k s), ε : R0] → [Frame.Data (k s),R0] => yieldTensors [planes,ε]
-  let normArgs := tensorMap [planes : Frame.Data (k s), adj : Flags (k s), bound : R0,
-      x : Vec (k s), ε : R0] → [Flags (k s),Mat (k s) (k s),R0,Vec (k s),R0] =>
-    letTensor frame : Mat (k s) (k s) := Frame.plane planes 0;
-    yieldTensors [adj,frame,bound,x,ε]
-  ⟨[[],[]], pipeMaps pack (pairMaps
-    (pipeMaps inverseArgs (Frame.certificate (k s)).conclusion.residuals)
-    (pipeMaps normArgs (Parameters.stiffNorm (k s))))⟩
+  ⟨[[],[]], pipeMaps (frameArgs s) (pairMaps
+    (pipeMaps (inverseArgs s) (Frame.certificate (k s)).conclusion.residuals)
+    (pipeMaps (normArgs s) (Parameters.stiffNorm (k s))))⟩
 
 def pointwiseChecks (s : Layout) : Region (Data s) (Tests s) :=
   ⟨[[],[],[],[]],pipeMaps (evaluated s) (pipeMaps (prepareMargins s) pointwiseMargins)⟩
