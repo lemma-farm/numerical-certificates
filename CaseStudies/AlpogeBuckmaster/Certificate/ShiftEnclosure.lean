@@ -61,8 +61,11 @@ private def domain (s : Layout) : TensorMap (Args s) [Vec (k s)] :=
       yieldTensors [adj,radius,scale,stiff,z]
   pipeMaps prepare (Parameters.project (k s))
 
-private def normSq (v : Slot Γ (Vec 3)) : Step Γ R0 :=
+def normSq (v : Slot Γ (Vec 3)) : Step Γ R0 :=
   ∑ᵀ over [v[i] as z] => z^2
+
+def displacementStep (seed : Slot Γ (Vec 3)) (sq radius : Slot Γ R0) : Step Γ (Vec 3) :=
+  ∑ᵀ (i) over [seed[i],sq,radius] => radius * seed / maxR 1 (Expr.sqrt sq)
 
 private abbrev Query (s : Layout) := [Data s,Vec (k s),R0,Vec 3]
 
@@ -72,8 +75,7 @@ private def positions (s : Layout) : TensorMap (Args s) [Vec 3,Vec 3,R0] :=
   tensorMap [w,_ε,_z,_σ,y,h] =>
     letTensor radius : R0 := readAt w (offStep s);
     letTensor sq : R0 := normSq h;
-    letTensor step : Vec 3 := ∑ᵀ (i) over [h[i] as v,sq,radius] =>
-      radius*v/maxR 1 (Expr.sqrt sq);
+    letTensor step : Vec 3 := displacementStep h sq radius;
     letTensor endpt : Vec 3 := ∑ᵀ (i) over [y[i] as u,step[i] as v] => u+v;
     letTensor lenSq : R0 := normSq step;
     letTensor len : R0 := ∑ᵀ over [lenSq] => Expr.sqrt lenSq;
