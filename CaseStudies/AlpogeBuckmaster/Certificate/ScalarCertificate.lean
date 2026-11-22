@@ -186,7 +186,7 @@ private def coercivePinGe : TensorMap [ScalarWitness, R0] [R0] :=
         (coercivePin - Expr.sqrt (pinWeight / coercivity)) + ε;
     yieldTensors [residual]
 
-private def gapSum : TensorMap [ScalarWitness, R0] [R0] :=
+def gapSum : TensorMap [ScalarWitness, R0] [R0] :=
   tensorMap [p, ε] =>
     letTensor gapSize : R0 := readField p .gapSize;
     letTensor weight : R0 := readField p .weight;
@@ -199,7 +199,7 @@ private def gapSum : TensorMap [ScalarWitness, R0] [R0] :=
         (gapSize - (factor weight * centreGrad + centreSup / Expr.sqrt weight + (2 / Expr.sqrt 3 / Expr.sqrt weight * boxGrad + boxSup / Expr.sqrt weight))) + ε;
     yieldTensors [residual]
 
-private def shiftSum : TensorMap [ScalarWitness, R0] [R0] :=
+def shiftSum : TensorMap [ScalarWitness, R0] [R0] :=
   tensorMap [p, ε] =>
     letTensor formShift : R0 := readField p .formShift;
     letTensor weight : R0 := readField p .weight;

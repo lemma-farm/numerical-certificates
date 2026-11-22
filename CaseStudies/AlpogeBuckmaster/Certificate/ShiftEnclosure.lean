@@ -88,26 +88,39 @@ def positions (s : Layout) : TensorMap (Args s) [Vec 3,Vec 3,R0] :=
     letTensor len : R0 := ∑ᵀ over [lenSq] => Expr.sqrt lenSq;
     yieldTensors [y,endpt,len]
 
-/-- Both differences at one common query. The reference uses its own finite
-coefficients; its static parameter dimension is zero. -/
-def differences (s : Layout) : TensorMap (Query s) [Vec 3,Vec 3] :=
-  let refArgs : TensorMap (Query s) [reference s,Vec 0,R0,Vec 3] := tensorMap [w,_q,σ,y] =>
+def referenceArgs (s : Layout) : TensorMap (Query s) [reference s,Vec 0,R0,Vec 3] :=
+  tensorMap [w,_q,σ,y] =>
     letTensor block : reference s := slice w (offRef s);
     letTensor z : Vec 0 := ∑ᵀ (i) over [] => 0;
     yieldTensors [block,z,σ,y]
-  let ref := pipeMaps refArgs (ProfileField.evaluate (refC s) s.refMembers)
+
+def referenceField (s : Layout) : TensorMap (Query s) [Vec 3] :=
+  pipeMaps (referenceArgs s) (ProfileField.evaluate (refC s) s.refMembers)
+
+def familyField (s : Layout) : TensorMap (Query s) [Vec 3] :=
   let sample : TensorMap (Query s) [family s,Vec (k s),R0,Vec 3] := tensorMap [w,q,σ,y] =>
     letTensor block : family s := slice w scalarWidth;
     yieldTensors [block,q,σ,y]
-  let atZero : TensorMap (Query s) (Query s) := tensorMap [w,_q,σ,y] =>
+  pipeMaps sample (ProfileField.affine s.chart s.centre s.tangents s.arity)
+
+def zeroQuery (s : Layout) : TensorMap (Query s) (Query s) :=
+  tensorMap [w,_q,σ,y] =>
     letTensor z : Vec (k s) := ∑ᵀ (i) over [] => 0;
     yieldTensors [w,z,σ,y]
-  let field := pipeMaps sample (ProfileField.affine s.chart s.centre s.tangents s.arity)
-  let assemble : TensorMap [Vec 3,Vec 3,Vec 3] [Vec 3,Vec 3] := tensorMap [fq,f0,g] =>
-    letTensor centre : Vec 3 := ∑ᵀ (i) over [f0[i] as v,g[i] as u] => v-u;
-    letTensor box : Vec 3 := ∑ᵀ (i) over [fq[i] as v,f0[i] as u] => v-u;
+
+def differenceStep (a b : Slot Γ (Vec 3)) : Step Γ (Vec 3) :=
+  ∑ᵀ (i) over [a[i],b[i]] => a-b
+
+def subtractFields : TensorMap [Vec 3,Vec 3,Vec 3] [Vec 3,Vec 3] :=
+  tensorMap [fq,f0,ref] =>
+    letTensor centre : Vec 3 := differenceStep f0 ref;
+    letTensor box : Vec 3 := differenceStep fq f0;
     yieldTensors [centre,box]
-  pipeMaps (pairMaps field (pairMaps (pipeMaps atZero field) ref)) assemble
+
+/-- Both differences at one common query use the same centre evaluation. The
+reference has its own finite coefficient block and zero parameter dimension. -/
+def differences (s : Layout) : TensorMap (Query s) [Vec 3,Vec 3] :=
+  pipeMaps (pairMaps (familyField s) (pairMaps (pipeMaps (zeroQuery s) (familyField s)) (referenceField s))) subtractFields
 
 private abbrev PackedQuery (s : Layout) := [Vec (k s),Data s,R0,R0,Vec 3,Vec 3,R0]
 
