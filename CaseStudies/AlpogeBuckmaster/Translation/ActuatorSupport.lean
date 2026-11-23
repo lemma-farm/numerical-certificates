@@ -77,12 +77,17 @@ def fieldWitness (s : Layout P n k) (w : (certificate s).witness) (i : Fin k) :
       cases xs
       exact (field_facts s w i ε h.1).1⟩
 
+def shapeEntryFromReference (s : Layout P n k) (w : Tensor P) (params : ShapeParams)
+    (model : TimeFieldData) : GivenShapeEntry k where
+  params := params
+  model := model
+  actuatorParams i := shapeParams (s.chart i) ((s.members i).map CompactMember.rep) (read (s.field i) w)
+  actuators i := (givenJets (s.chart i) ((s.members i).map CompactMember.rep) (read (s.field i) w)).model
+  actuatorEdge i := read (s.field i) w (vecCoord (s.edge i))
+
 /-- Install all compact actuators and their edges from the parent candidate. -/
 def shapeEntry (s : Layout P n k) (w : Tensor P) (base : GivenShapeEntry k) : GivenShapeEntry k :=
-  {base with
-    actuatorParams := fun i => shapeParams (s.chart i) ((s.members i).map CompactMember.rep) (read (s.field i) w)
-    actuators := fun i => (givenJets (s.chart i) ((s.members i).map CompactMember.rep) (read (s.field i) w)).model
-    actuatorEdge := fun i => read (s.field i) w (vecCoord (s.edge i))}
+  shapeEntryFromReference s w base.params base.model
 
 def withActuators (s : Layout P n k) (w : Tensor P) (D : CellLayerData k C nE nM) (F : GivenShapeEntry k) :
     CellLayerData k C nE nM :=
