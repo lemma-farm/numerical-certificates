@@ -1,10 +1,12 @@
 import Translation.CellModelSplit
 import Certificate.InstanceDataModelEval
 import Auxiliary.CellModelSplitDomain
+import Auxiliary.CellModelSplitKnots
 
 namespace AlpogeBuckmaster.Translation.CellModelSplit
 open NumericalCertificates Breakdown Breakdown.CertCell CellCalculus MeasureTheory DefectFields
 open Breakdown.CellCert.CellAnalysis (cylPoint)
+open Breakdown.CertCell.GivenShape (ShapeParams TimeFieldData knotZeroHess shapeHess)
 open ShiftEnclosure (vectorTensor)
 noncomputable section
 
@@ -31,6 +33,20 @@ def SecondJetMatches (D : CellLayerData k C nE nM) (H : ℝ → Space → Tensor
   ∀ K, ∀ᵐ p : ℝ × ℝ, ∀ σ θ : ℝ, cylPoint p.1 θ p.2 ∈ ownSolid D.mesh.box K →
     let y := cylPoint p.1 θ p.2
     H σ y = FarFieldVort.hessianTensor (hessian (D.givenHess σ y))
+
+/-- Exact unmasked Hessian coordinates suffice because the removed knots
+form a null set in the paper's integration plane. -/
+theorem secondJet_of_shapeHess (D : CellLayerData k C nE nM) (P : ShapeParams)
+    (A : TimeFieldData) (H : ℝ → Space → Tensor H3) (installed : D.givenHess = knotZeroHess P A)
+    (agreement : ∀ K, ∀ᵐ p : ℝ × ℝ, ∀ σ θ : ℝ, cylPoint p.1 θ p.2 ∈ ownSolid D.mesh.box K →
+      let y := cylPoint p.1 θ p.2
+      H σ y = FarFieldVort.hessianTensor (hessian (shapeHess P A σ y))) :
+    SecondJetMatches D H := by
+  intro K
+  filter_upwards [agreement K, ae_cylPoint_knotZeroHess_eq P A] with p hp hm σ θ hy
+  dsimp only
+  rw [installed, hm σ θ]
+  exact hp σ θ hy
 
 /-- The actual polynomial model table is evaluated at each physical query.
 The reference supplies the velocity. The Jacobian and masked Hessian can
