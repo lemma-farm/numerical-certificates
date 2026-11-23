@@ -4,13 +4,13 @@ namespace AlpogeBuckmaster.Translation.Splines
 open NumericalCertificates RealNode
 
 
-private def falling (n : Expr V .int) : Nat → Expr V .int
+def falling (n : Expr V .int) : Nat → Expr V .int
   | 0 => 1
   | k + 1 => falling n k * (n - .integer k)
 
 /-- The coefficient multiplying the n-th power after o symbolic derivatives and
 substitution at a real knot. The falling factorial vanishes when n < o. -/
-private def derivativeAt (n : Expr V .int) (o : Nat) (t : Expr V .real) : Expr V .real :=
+def derivativeAt (n : Expr V .int) (o : Nat) (t : Expr V .real) : Expr V .real :=
   Expr.toReal (falling n o) * t ^ NatExpr.ofInt (n - .integer o)
 
 
@@ -30,6 +30,20 @@ def meshAxis (n : Nat) :
 
 abbrev Coeffs (nt nx dt dx : Nat) : TensorTy := ⟨.complex,[nt,nx,dt+1,dx+1]⟩
 
+def tDifference (coef : Slot Γ (Coeffs nt nx dt dx)) (tKnots : Slot Γ (Vec (nt+1)))
+    (o : ℕ) : Step Γ ⟨.complex,[nt-1,nx,dx+1]⟩ :=
+  ∑ᵀ (i,j,q) over [coef[l,j,p,q] as c, tKnots[h] as t] =>
+    c * Expr.toComplex ((δ[l, i] - δ[l, i+1]) * δ[h, i+1] * derivativeAt p o t)
+
+def xDifference (coef : Slot Γ (Coeffs nt nx dt dx)) (xKnots : Slot Γ (Vec (nx+1)))
+    (o : ℕ) : Step Γ ⟨.complex,[nt,nx-1,dt+1]⟩ :=
+  ∑ᵀ (i,j,p) over [coef[i,l,p,q] as c, xKnots[h] as x] =>
+    c * Expr.toComplex ((δ[l, j] - δ[l, j+1]) * δ[h, j+1] * derivativeAt q o x)
+
+def joinMargin (diff : Slot Γ ⟨.complex,[m,n,d]⟩) (ε : Slot Γ R0) :
+    Step Γ ⟨.real,[m,n,d]⟩ :=
+  ∑ᵀ (i,j,p) over [diff[i,j,p] as z, ε] => ε - |z|
+
 /-- The three polynomial identities in IsSplineClass at a static derivative
 order. Use orders 0 through a for t joins, 0 through b for x joins and parity.
 The output indexes irreducible coefficient comparisons by the remaining degree. -/
@@ -37,21 +51,13 @@ def joins (nt nx dt dx o : Nat) (odd : Bool) :
     TensorMap [Coeffs nt nx dt dx, Vec (nt+1), Vec (nx+1), R0]
       [⟨.real,[nt-1,nx,dx+1]⟩, ⟨.real,[nt,nx-1,dt+1]⟩, ⟨.real,[nt,dt+1]⟩] :=
   tensorMap [coef, tKnots, xKnots, ε] =>
-    letTensor tDiff : ⟨.complex,[nt-1,nx,dx+1]⟩ :=
-      ∑ᵀ (i,j,q) over [coef[l,j,p,q] as c, tKnots[h] as t] =>
-        c * Expr.toComplex ((δ[l, i] - δ[l, i+1]) * δ[h, i+1]
-          * derivativeAt p o t);
-    letTensor xDiff : ⟨.complex,[nt,nx-1,dt+1]⟩ :=
-      ∑ᵀ (i,j,p) over [coef[i,l,p,q] as c, xKnots[h] as x] =>
-        c * Expr.toComplex ((δ[l, j] - δ[l, j+1]) * δ[h, j+1]
-          * derivativeAt q o x);
+    letTensor tDiff : ⟨.complex,[nt-1,nx,dx+1]⟩ := tDifference coef tKnots o;
+    letTensor xDiff : ⟨.complex,[nt,nx-1,dt+1]⟩ := xDifference coef xKnots o;
     letTensor atAxis : ⟨.complex,[nt,dt+1]⟩ :=
       ∑ᵀ (i,p) over [coef[i,j,p,q] as c] =>
         c * Expr.toComplex (δ[j, 0] * derivativeAt q o 0);
-    letTensor tJoins : ⟨.real,[nt-1,nx,dx+1]⟩ :=
-      ∑ᵀ (i,j,q) over [tDiff[i,j,q] as z, ε] => ε - |z|;
-    letTensor xJoins : ⟨.real,[nt,nx-1,dt+1]⟩ :=
-      ∑ᵀ (i,j,p) over [xDiff[i,j,p] as z, ε] => ε - |z|;
+    letTensor tJoins : ⟨.real,[nt-1,nx,dx+1]⟩ := joinMargin tDiff ε;
+    letTensor xJoins : ⟨.real,[nt,nx-1,dt+1]⟩ := joinMargin xDiff ε;
     letTensor parity : ⟨.real,[nt,dt+1]⟩ :=
       ∑ᵀ (i,p) over [atAxis[i,p] as z, ε] =>
         if decide (o % 2 = 0) == odd then ε - |z| else ε;
