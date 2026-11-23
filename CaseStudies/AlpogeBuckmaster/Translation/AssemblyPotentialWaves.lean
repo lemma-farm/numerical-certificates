@@ -20,20 +20,24 @@ theorem curlGradLift_eval (G : Fin 3 → Fin 3 → ℂ) (i l : Fin 3) :
     curlGradOfSecondDeriv (curlGradLift G) (i, l) = G i l := by
   fin_cases i <;> norm_num [curlGradOfSecondDeriv, Fin.sum_univ_succ, curlGradLift, alternatingSymbol]
 
-/-- Group wave fields are read from the existing polynomial model at the
-group's given shift. All scalar bounds refer to the same potential data. -/
-def waveEntry (D : CellLayerData k C nE nM) (K : Fin D.mesh.count) {V : Type} (q : PotentialData V)
-    (i : Fin q.groupCount) : Bridge.CrossWaveEntry where
+/-- Group wave fields are read from the existing polynomial model at the group's shift. -/
+def waveEntryOf (D : CellLayerData k C nE nM) (K : Fin D.mesh.count)
+    (harmonics : Finset (ℤ × ℤ)) (shift : ℤ) (strain grad balance length : ℝ) : Bridge.CrossWaveEntry where
   azimuthOrder := D.azimuthOrder
-  waveModes := (q.groupHarmonics i).image Prod.fst
-  strainMode n p ab := D.model.strain.planeValue D.mesh.box K (n, q.groupShift i) ab.1 ab.2 p
+  waveModes := harmonics.image Prod.fst
+  strainMode n p ab := D.model.strain.planeValue D.mesh.box K (n, shift) ab.1 ab.2 p
   vorticityGradMode n p := curlGradLift (fun a b =>
-    D.model.vorticityGrad.planeValue D.mesh.box K (n, q.groupShift i) a b p)
+    D.model.vorticityGrad.planeValue D.mesh.box K (n, shift) a b p)
   region := (D.mesh.box K).rect
-  strainBound := q.groupStrain i
-  vorticityGradBound := q.groupGrad i
-  balance := q.groupBalance i
-  length := q.length
+  strainBound := strain
+  vorticityGradBound := grad
+  balance := balance
+  length := length
+
+def waveEntry (D : CellLayerData k C nE nM) (K : Fin D.mesh.count) {V : Type} (q : PotentialData V)
+    (i : Fin q.groupCount) : Bridge.CrossWaveEntry :=
+  waveEntryOf D K (q.groupHarmonics i) (q.groupShift i) (q.groupStrain i) (q.groupGrad i)
+    (q.groupBalance i) q.length
 
 def withWaves (D : CellLayerData k C nE nM) {R : CellCalculusEntry D} (P : CouplingEntries D R) : CouplingEntries D R :=
   {P with potential := fun K => {P.potential K with groupWave := waveEntry D K (P.potential K)}}
