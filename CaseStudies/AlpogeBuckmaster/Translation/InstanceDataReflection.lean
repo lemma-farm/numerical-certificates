@@ -8,7 +8,7 @@ noncomputable section
 private theorem flipLabel_twice (i : ℤ × ℤ) : flipLabel (flipLabel i) = i := by
   simp [flipLabel]
 
-private theorem class_default (s : WeightEnclosure.Layout width c nE nM) (i : ℤ × ℤ)
+theorem classOf_eq_default_of_not_mem (s : WeightEnclosure.Layout width c nE nM) (i : ℤ × ℤ)
     (h : i ∉ classLabels s) : s.classOf i = s.defaultClass := by
   have none : s.classTable.find? (fun p => p.1 == labelRepresentative i) = none := by
     apply List.find?_eq_none.mpr
@@ -34,7 +34,7 @@ theorem classOf_flip (s : WeightEnclosure.Layout width c nE nM) (m : Mirrors c n
   · have base : i ∉ classLabels s := fun hb => hi (Finset.mem_union_left _ hb)
     have flipped : flipLabel i ∉ classLabels s := fun hb =>
       hi (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨flipLabel i,hb,flipLabel_twice i⟩))
-    rw [class_default s i base, class_default s (flipLabel i) flipped, h.1]
+    rw [classOf_eq_default_of_not_mem s i base, classOf_eq_default_of_not_mem s (flipLabel i) flipped, h.1]
 
 theorem mirrorsValid_of_witness (s : WeightEnclosure.Layout width c nE nM) (m : Mirrors c nE nM)
     (w : (reflectionCertificate s m).witness) : m.Valid s := by

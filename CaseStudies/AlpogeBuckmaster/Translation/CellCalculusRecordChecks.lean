@@ -44,14 +44,13 @@ private theorem box_mesh (l : FiniteLayout P s k) (w : Tensor P) :
 
 /-- All pointwise checks concern the final decoded quantities. Box penalties,
 lengths and walls are generated from the same tensor maps as the entry. -/
-structure Checks (l : FiniteLayout P s k) (w : Tensor P)
+structure EntryChecks (l : FiniteLayout P s k) (w : Tensor P)
     (D : CellLayerData k C nE nM) (same : l.toLayout.mesh w = D.mesh) : Prop where
   leaf :
     let Q := l.withCharges w D same
     ∀ K, ∀ q ∈ Q.cert.params, CellLeaf.Checks l.leaf w (K.cast (congrArg CellMesh.count same).symm)
       (Q.mesh.box K) (fun ι p => ModeCoefficients.ofPieces (Q.pieces q) (Q.cert.period q)
         (Q.bounds q) Q.cert.weightFn Q.azimuthOrder ι p) (Q.charges (some K))
-  charge : AssemblyPotential.RegionChecks (l.withCharges w D same)
   box : ∀ qs, (CellBoxReplay.certificate l.box l.penalties).premise.Mem w qs →
     (CellBoxReplay.certificate l.box l.penalties).conclusion.Mem w qs
   error_eq : ∀ i, (l.modelErrors i).eval (.cons w .nil) =
@@ -60,14 +59,26 @@ structure Checks (l : FiniteLayout P s k) (w : Tensor P)
   model_signs : ∀ K, CellModelSplit.ErrorSigns (D.modelErrors K)
   model : CellModelSplit.Checks (l.withCharges w D same)
 
+structure Checks (l : FiniteLayout P s k) (w : Tensor P)
+    (D : CellLayerData k C nE nM) (same : l.toLayout.mesh w = D.mesh) : Prop
+    extends EntryChecks l w D same where
+  charge : AssemblyPotential.RegionChecks (l.withCharges w D same)
+
+/-- The resolved-mode projection suffices for cell calculus. The all-label
+region tests are used separately by the later assembly. -/
+abbrev ResolvedCharges (D : CellLayerData k C nE nM) : Prop :=
+  ∀ K, IsChargeBound D.azimuthOrder (D.mesh.box K) (D.mesh.resolved K)
+    D.given D.givenHess (D.charges (some K))
+
 /-- Assemble the eleven paper conditions on the decoded record. The period
 fact is the previously checked model certificate on the same data. -/
-theorem FiniteLayout.conditions_of_checks (l : FiniteLayout P s k) (w : Tensor P)
+theorem FiniteLayout.conditions_of_resolved_checks (l : FiniteLayout P s k) (w : Tensor P)
     (D : CellLayerData k C nE nM) (same : l.toLayout.mesh w = D.mesh)
     (order : D.azimuthOrder = s.rows.azimuthOrder)
     (geometry : CellCalculusLayout.Geometry s (l.toLayout.rowData w))
     (params : CellCalculusLayout.ParamReplay s (l.toLayout.rowData w) (l.toLayout.plan w) w)
-    (checks : Checks l w D same)
+    (checks : EntryChecks l w D same)
+    (charge : ResolvedCharges (l.withCharges w D same))
     (period : ∀ K, IsPeriodModel D.cert.params D.cert.period D.model.periodInverse
       (D.modelErrors K).periodInverse) :
     CellCalculusConditions (l.withCharges w D same) (l.decode w D same) := by
@@ -95,7 +106,7 @@ theorem FiniteLayout.conditions_of_checks (l : FiniteLayout P s k) (w : Tensor P
     · intro i ι p _
       exact l.length_eq w i ι p
   change CellCalculusConditions Q (F.toPaper Q same)
-  refine ⟨?_,?_,?_,checks.charge.cellSound,?_,?_,period,?_,?_,?_,?_⟩
+  refine ⟨?_,?_,?_,charge,?_,?_,period,?_,?_,?_,?_⟩
   · intro K a ι mem
     rw [← (geom K).1] at a
     rw [← (geom K).2] at mem
@@ -148,6 +159,18 @@ theorem FiniteLayout.conditions_of_checks (l : FiniteLayout P s k) (w : Tensor P
   · intro K ι mem neg
     rw [(links K).1]
     exact facts.plane_matched (loc K) ι (covered K ι mem) (covered K (labelFlip ι) neg)
+
+theorem FiniteLayout.conditions_of_checks (l : FiniteLayout P s k) (w : Tensor P)
+    (D : CellLayerData k C nE nM) (same : l.toLayout.mesh w = D.mesh)
+    (order : D.azimuthOrder = s.rows.azimuthOrder)
+    (geometry : CellCalculusLayout.Geometry s (l.toLayout.rowData w))
+    (params : CellCalculusLayout.ParamReplay s (l.toLayout.rowData w) (l.toLayout.plan w) w)
+    (checks : Checks l w D same)
+    (period : ∀ K, IsPeriodModel D.cert.params D.cert.period D.model.periodInverse
+      (D.modelErrors K).periodInverse) :
+    CellCalculusConditions (l.withCharges w D same) (l.decode w D same) :=
+  l.conditions_of_resolved_checks w D same order geometry params checks.toEntryChecks
+    checks.charge.cellSound period
 
 end
 end AlpogeBuckmaster.Translation.CellCalculusRecord
