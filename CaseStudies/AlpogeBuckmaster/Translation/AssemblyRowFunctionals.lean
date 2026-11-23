@@ -89,13 +89,6 @@ structure RowFunctionalInputs (A : AssemblyEntry D R) (P : CouplingEntries D R) 
   cell_conditions : CellCalculusConditions D R
   budgets : RowBudgetChecks A P
   coverage : RowCoverChecks A P
-  row_tail : ∀ K i, ∀ ι' ∈ D.mesh.resolved K, ∀ p ∈ (D.mesh.box K).rect, ∀ j : Fin 12,
-    (A.blocks K).rowTailTest i ι' p j
-      = ((CellScalars.rHat (D.mesh.box K) p : ℝ) : ℂ) * rowCrossTest D K (A.blocks K) i ι' p j
-        - (D.mesh.box K).proj (if j.val < 9 then ((R.layouts K).layout ι').degCoef
-              else ((R.layouts K).layout ι').degCoef - 1)
-            (if j.val < 9 then ((R.layouts K).layout ι').degCoef else ((R.layouts K).layout ι').degCoef - 1)
-            (fun p' => ((CellScalars.rHat (D.mesh.box K) p' : ℝ) : ℂ) * rowCrossTest D K (A.blocks K) i ι' p' j) p
   tests_valid : ∀ K i,
     IsTestSolenoidal (D.mesh.box K) (labelAzimuth D.azimuthOrder ((A.blocks K).rowLabel i) : ℝ) (rowTestPoly D K (A.blocks K) i) ∧
     IsAxisRegularTest (D.mesh.box K) (labelAzimuth D.azimuthOrder ((A.blocks K).rowLabel i) : ℝ) (rowTestPoly D K (A.blocks K) i) ∧
@@ -129,13 +122,20 @@ theorem rowFunctionalConditions_of_checks {A : AssemblyEntry D R} {W : RowEntry 
     {column : ∀ K, RangeColumn T K ≃ Fin (width K)}
     (inputs : RowFunctionalInputs A P) (checks : RowMapChecks A W width column)
     (bandMatch : ∀ K i, ∀ ι ∈ D.mesh.band K, ∀ p ∈ (D.mesh.box K).rect,
-      (A.blocks K).rowBand i ι p = rowCrossTest D K (A.blocks K) i ι p) :
+      (A.blocks K).rowBand i ι p = rowCrossTest D K (A.blocks K) i ι p)
+    (tailMatch : ∀ K i, ∀ ι' ∈ D.mesh.resolved K, ∀ p ∈ (D.mesh.box K).rect, ∀ j : Fin 12,
+      (A.blocks K).rowTailTest i ι' p j
+        = ((CellScalars.rHat (D.mesh.box K) p : ℝ) : ℂ) * rowCrossTest D K (A.blocks K) i ι' p j
+          - (D.mesh.box K).proj (if j.val < 9 then ((R.layouts K).layout ι').degCoef
+                else ((R.layouts K).layout ι').degCoef - 1)
+              (if j.val < 9 then ((R.layouts K).layout ι').degCoef else ((R.layouts K).layout ι').degCoef - 1)
+              (fun p' => ((CellScalars.rHat (D.mesh.box K) p' : ℝ) : ℂ) * rowCrossTest D K (A.blocks K) i ι' p' j) p) :
     RowFunctionalConditions D R A P (InRowRange W) := by
   refine
     { cell_conditions := inputs.cell_conditions
       row_map := ?_
       row_band := bandMatch
-      row_tail := inputs.row_tail
+      row_tail := tailMatch
       partners_leak := inputs.coverage.partners_leak
       leak_curl := fun K ι hι => sub_nonneg.mp ((inputs.budgets.leakCurl K).nonneg ⟨ι, hι⟩)
       leak_vel := fun K ι hι => sub_nonneg.mp ((inputs.budgets.leakVelocity K).nonneg ⟨ι, hι⟩)

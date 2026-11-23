@@ -10,7 +10,7 @@ noncomputable section
 
 variable {D : CellLayerData k C nE nM} {R : CellCalculusEntry D}
 
-private theorem form_real_input {V : Type} [Fintype V] (A : Matrix V V ℂ) (x : V → ℝ) :
+theorem form_real_input {V : Type} [Fintype V] (A : Matrix V V ℂ) (x : V → ℝ) :
     quadFormValue (A.map fun a => (a.re : ℂ)) (fun i => (x i : ℂ)) =
       quadFormValue A (fun i => (x i : ℂ)) := by
   simp [quadFormValue, dotProduct, mulVec, Finset.mul_sum, Complex.mul_re, Complex.mul_im]

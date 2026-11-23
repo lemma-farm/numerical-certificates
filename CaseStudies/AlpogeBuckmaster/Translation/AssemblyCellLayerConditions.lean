@@ -1,6 +1,7 @@
 import Translation.AssemblyCellLayerElimination
 import Translation.AssemblyRowFunctionals
 import Translation.AssemblyRowBand
+import Translation.AssemblyCellLayerProjectionReplay
 
 namespace AlpogeBuckmaster.Translation.AssemblyCellBlocks
 open Breakdown.CertCell CellCalculus Assembly MeasureTheory
@@ -46,6 +47,8 @@ theorem entryConditions_of_checks
     {crossDegree : Fin D.mesh.count → ℕ}
     (crossBounds : AssemblyRows.CrossDegreeBounds (decodeEntries L w s).assembly crossDegree)
     (cross : AssemblyRows.BandCrossChecks crossBounds (bandFields L w))
+    {projected : TailProjectionTables (decodeEntries L w s).assembly}
+    (tail : TailProjectionChecks crossBounds projected)
     (rowMap : AssemblyRows.RowMapChecks (decodeEntries L w s).assembly s.rows rangeWidth columns)
     (hTree : raw.Matches tree) (hEnergy : ∀ K, (energy K).Matches R)
     (elimination : EliminationChecks L w s columns tree raw energy) :
@@ -59,6 +62,7 @@ theorem entryConditions_of_checks
     (AssemblyRows.rowBand_of_crossChecks
       (fun K => bandFields_matches L w s.actuatorModel K (D.mesh.band K))
       inst.values.mesh_valid cross)
+    (row_tail_of_bulk (bulkTailMatches_of_projectionChecks inst.values.mesh_valid tail))
   tails := check.tail_conditions functions.cell_conditions
   top_block := fun K ι x _ => top_block L w s K ι x
   elimination := elimination_of_checks inst.values.mesh_valid functions.cell_conditions hTree hEnergy elimination
