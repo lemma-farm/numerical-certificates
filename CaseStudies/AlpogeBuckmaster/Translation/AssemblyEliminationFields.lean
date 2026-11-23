@@ -62,10 +62,10 @@ private theorem eval_shiftR (box : CellBox) (c : Coeff d) (p : ℝ × ℝ) :
   intro j _
   ring
 
-private def mulRadius (box : CellBox) (c : Coeff d) : Coeff (d + 1) :=
+def mulRadius (box : CellBox) (c : Coeff d) : Coeff (d + 1) :=
   (((box.r₂ + box.r₁) / 2 : ℝ) : ℂ) • pad c + (((box.r₂ - box.r₁) / 2 : ℝ) : ℂ) • shiftR c
 
-private theorem eval_mulRadius (box : CellBox) (valid : IsCellBox box) (c : Coeff d) (p : ℝ × ℝ) :
+theorem eval_mulRadius (box : CellBox) (valid : IsCellBox box) (c : Coeff d) (p : ℝ × ℝ) :
     eval box (mulRadius box c) p = (p.1 : ℂ) * eval box c p := by
   rw [mulRadius, eval_add, eval_scale, eval_scale, eval_pad, eval_shiftR, ← mul_assoc, ← add_mul,
     ← Complex.ofReal_mul, ← Complex.ofReal_add]

@@ -33,11 +33,11 @@ private theorem pairingMatrix_value [Fintype V] (box : CellBox) (valid : IsCellB
   simp_rw [cellPair_eval box valid]
   rfl
 
-private theorem form_real_smul [Fintype V] (a : ℝ) (A : Matrix V V ℂ) (x : V → ℂ) :
+theorem form_real_smul [Fintype V] (a : ℝ) (A : Matrix V V ℂ) (x : V → ℂ) :
     quadFormValue ((a : ℂ) • A) x = a * quadFormValue A x := by
   simp [quadFormValue, smul_mulVec, dotProduct_smul, Complex.mul_re]
 
-private theorem form_sum {ι : Type} [Fintype V] (s : Finset ι) (A : ι → Matrix V V ℂ) (x : V → ℂ) :
+theorem form_sum {ι : Type} [Fintype V] (s : Finset ι) (A : ι → Matrix V V ℂ) (x : V → ℂ) :
     quadFormValue (∑ i ∈ s, A i) x = ∑ i ∈ s, quadFormValue (A i) x := by
   classical
   induction s using Finset.induction_on with

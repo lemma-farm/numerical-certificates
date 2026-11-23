@@ -90,29 +90,30 @@ variable {A : AssemblyEntry D R}
 abbrev TailPolys (A : AssemblyEntry D R) :=
   ∀ K, Fin (A.blocks K).rowCount → D.mesh.resolved K → Fin 12 → CellPoly
 
-/-- The analytic representation is local to the rectangle where the tail tests are used. -/
-def TailPolys.Matches (P : TailPolys A) : Prop :=
-  ∀ K i (ι : D.mesh.resolved K) p (_hp : p ∈ (D.mesh.box K).rect) j,
-    (P K i ι j).eval (D.mesh.box K) p = (A.blocks K).rowTailTest i ι.1 p j
+/-- The Gram reads the bulk polynomial almost everywhere. A bounded trace
+may give the paper's pointwise values on the axis. -/
+structure TailPolys.Matches (P : TailPolys A) : Prop where
+  ae_eq : ∀ K i (ι : D.mesh.resolved K) j,
+    (P K i ι j).eval (D.mesh.box K) =ᵐ[volume.restrict (D.mesh.box K).rect]
+      (fun p => (A.blocks K).rowTailTest i ι.1 p j)
+  norm_bound : ∀ K i (ι : D.mesh.resolved K) j,
+    ∃ c : ℝ, ∀ p ∈ (D.mesh.box K).rect, ‖(A.blocks K).rowTailTest i ι.1 p j‖ ≤ c
 
 private theorem eval_continuous (K : CellBox) (P : CellPoly) : Continuous (P.eval K) := by
   unfold CellPoly.eval CellBox.refR CellBox.refZ
   fun_prop
 
+theorem TailPolys.bounded_eval (box : CellBox) (P : CellPoly) :
+    ∃ c : ℝ, ∀ p ∈ box.rect, ‖P.eval box p‖ ≤ c := by
+  have comp : IsCompact box.rect := isCompact_Icc.prod isCompact_Icc
+  obtain ⟨c, hc⟩ := (comp.image (eval_continuous box P).norm).bddAbove
+  exact ⟨c, fun p hp => hc ⟨p, hp, rfl⟩⟩
+
 theorem TailPolys.bounded {P : TailPolys A} (h : P.Matches) (K : Fin D.mesh.count)
     (i : Fin (A.blocks K).rowCount) (ι : D.mesh.resolved K) (j : Fin 12) :
-    IsBoundedOnCell D K (fun p => (A.blocks K).rowTailTest i ι.1 p j) := by
-  have comp : IsCompact (D.mesh.box K).rect := isCompact_Icc.prod isCompact_Icc
-  have cont := eval_continuous (D.mesh.box K) (P K i ι j)
-  refine ⟨?_, ?_⟩
-  · refine cont.aestronglyMeasurable.congr ?_
-    exact (ae_restrict_iff' (measurableSet_Icc.prod measurableSet_Icc)).mpr
-      (Filter.Eventually.of_forall fun p hp => h K i ι p hp j)
-  · obtain ⟨c, hc⟩ := (comp.image cont.norm).bddAbove
-    refine ⟨c, fun p hp => ?_⟩
-    change ‖(A.blocks K).rowTailTest i ι.1 p j‖ ≤ c
-    rw [← h K i ι p hp j]
-    exact hc ⟨p, hp, rfl⟩
+    IsBoundedOnCell D K (fun p => (A.blocks K).rowTailTest i ι.1 p j) :=
+  ⟨(eval_continuous (D.mesh.box K) (P K i ι j)).aestronglyMeasurable.congr (h.ae_eq K i ι j),
+    h.norm_bound K i ι j⟩
 
 /-- The two tail Gram blocks use the strain slots 0–8 and the velocity slots 9–11. -/
 def TailPolys.gram (P : TailPolys A) (K : Fin D.mesh.count) (ι : D.mesh.resolved K)
@@ -153,13 +154,14 @@ theorem TailPolys.gram_eq {P : TailPolys A} (h : P.Matches) (mesh : IsCellMesh D
         (gcont c).continuousOn.integrableOn_compact (isCompact_Icc.prod isCompact_Icc)).symm
     _ = _ := by
       apply integral_congr_ae
-      filter_upwards [ae_restrict_mem (measurableSet_Icc.prod measurableSet_Icc :
-        MeasurableSet box.rect)] with p hp
+      have htest (a : Fin (A.blocks K).rowCount) : ∀ᵐ p ∂(volume.restrict box.rect),
+          ∀ c, (P K a ι c).eval box p = (A.blocks K).rowTailTest a ι.1 p c :=
+        ae_all_iff.mpr fun c => h.ae_eq K a ι c
+      filter_upwards [htest i, htest j] with p hi hj
       simp only [Finset.mul_sum]
       apply Finset.sum_congr rfl
       intro c _
-      by_cases hc : decide (c.val < 9) = strain <;> simp [g, f, hc, box, h K i ι p hp c,
-        h K j ι p hp c, mul_comm]
+      by_cases hc : decide (c.val < 9) = strain <;> simp [g, f, hc, box, hi c, hj c, mul_comm]
 
 end
 end AlpogeBuckmaster.Translation.AssemblyRows
