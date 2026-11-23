@@ -21,7 +21,7 @@ abbrev Data (t x : Axis) :=
 
 private def natR (n : Nat) : Expr V .real := .toReal (.integer n)
 
-private def knots (a : Axis) (offset : Nat) (w : Slot Γ (Vec total)) : Step Γ (Vec (a.cells+1)) :=
+def knots (a : Axis) (offset : Nat) (w : Slot Γ (Vec total)) : Step Γ (Vec (a.cells+1)) :=
   ∑ᵀ (i) over [w[k] as z] => δ[k, .integer offset + i] * z
 
 private def gaps (a : Axis) (k : Slot Γ (Vec (a.cells+1))) : Step Γ (Vec a.cells) :=
@@ -62,7 +62,7 @@ def bubble (depth s deriv : Nat) (z lo hi : Expr V .real) : Expr V .real :=
     affinePower depth j (z-lo) 1 * Expr.sumRange (deriv-j+1) (fun k =>
       affinePower depth k (hi-z) (-1) * affinePower s (deriv-j-k) (z-(hi+lo)/2) 1))
 
-private def basis (a : Axis) (deriv : Nat) (i h : Expr V .int)
+def basis (a : Axis) (deriv : Nat) (i h : Expr V .int)
     (lo hi u : Expr V .real) : Expr V .real :=
   let w := hi-lo
   Expr.sumRange a.depth (fun p =>
@@ -73,11 +73,11 @@ private def basis (a : Axis) (deriv : Nat) (i h : Expr V .int)
       bubble a.depth s deriv (lo + w*u) lo hi)
 
 /-- Projection of unrestricted tests onto the closed cell coordinate. -/
-private def minUnit (z : Expr V .real) : Expr V .real :=
+def minUnit (z : Expr V .real) : Expr V .real :=
   let u := (z + |z|)/2
   (u + 1 - |u-1|)/2
 
-private def basisTable (a : Axis) (deriv : Nat) (k : Slot Γ (Vec (a.cells+1))) (s : Slot Γ R0) :
+def basisTable (a : Axis) (deriv : Nat) (k : Slot Γ (Vec (a.cells+1))) (s : Slot Γ R0) :
     Step Γ (Mat a.cells a.width) :=
   ∑ᵀ (i,h) over [k[j] as lo, k[l] as hi, s] =>
     δ[j, i] * δ[l, i+1] * basis a deriv i h lo hi (minUnit s)

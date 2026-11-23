@@ -1,3 +1,4 @@
+import Mathlib.Algebra.MvPolynomial.PDeriv
 import Mathlib.Algebra.MvPolynomial.Eval
 import Mathlib.Algebra.Polynomial.Taylor
 import Mathlib.Algebra.Polynomial.AlgebraMap
@@ -168,6 +169,62 @@ theorem factorial_mul_taylor_coeff {R : Type*} [CommSemiring R] (P : Polynomial 
     (k.factorial : R) * (taylor z P).coeff k = (derivative^[k] P).eval z := by
   rw [taylor_coeff, ← factorial_smul_hasseDeriv]
   simp [nsmul_eq_mul]
+
+section CoordinatePolynomials
+open Polynomial MvPolynomial
+
+variable {R σ : Type*} [CommSemiring R]
+
+/-- A coordinate partial acts as the ordinary derivative on a univariate
+polynomial embedded in that coordinate. -/
+theorem pderiv_aeval_coordinate (i : σ) (P : Polynomial R) :
+    pderiv i (Polynomial.aeval (MvPolynomial.X i : MvPolynomial σ R) P) =
+      Polynomial.aeval (MvPolynomial.X i) (derivative P) := by
+  induction P using Polynomial.induction_on' with
+  | add P Q hp hq => simp only [map_add,hp,hq]
+  | monomial n r =>
+    simp only [Polynomial.aeval_monomial, MvPolynomial.algebraMap_eq, pderiv_C_mul, pderiv_pow,
+      pderiv_X_self, mul_one, derivative_monomial, map_mul, map_natCast, mul_assoc]
+
+/-- A polynomial in a different coordinate has zero partial derivative. -/
+theorem pderiv_aeval_other {i j : σ} (h : i ≠ j) (P : Polynomial R) :
+    pderiv i (Polynomial.aeval (MvPolynomial.X j : MvPolynomial σ R) P) = 0 := by
+  induction P using Polynomial.induction_on' with
+  | add P Q hp hq => simp [hp,hq]
+  | monomial n r =>
+    simp only [Polynomial.aeval_monomial, MvPolynomial.algebraMap_eq, pderiv_C_mul, pderiv_pow,
+      pderiv_X_of_ne h.symm, mul_zero]
+
+theorem iterate_pderiv_sum {ι : Type*} (i : σ) (k : ℕ) (s : Finset ι)
+    (f : ι → MvPolynomial σ R) :
+    (pderiv i)^[k] (∑ v ∈ s, f v) = ∑ v ∈ s, (pderiv i)^[k] (f v) := by
+  induction k with
+  | zero => rfl
+  | succ k ih => simp only [Function.iterate_succ_apply', ih, map_sum]
+
+/-- Mixed partials of a separated polynomial differentiate each univariate
+factor at its own order and preserve the scalar coefficient. -/
+theorem mixed_pderiv_separated {i j : σ} (h : i ≠ j) (k l : ℕ) (c : R) (P Q : Polynomial R) :
+    (pderiv j)^[l] ((pderiv i)^[k] (MvPolynomial.C c *
+      Polynomial.aeval (MvPolynomial.X i : MvPolynomial σ R) P * Polynomial.aeval (MvPolynomial.X j) Q)) =
+      MvPolynomial.C c * Polynomial.aeval (MvPolynomial.X i) (derivative^[k] P) *
+        Polynomial.aeval (MvPolynomial.X j) (derivative^[l] Q) := by
+  have first : (pderiv i)^[k] (MvPolynomial.C c *
+      Polynomial.aeval (MvPolynomial.X i : MvPolynomial σ R) P * Polynomial.aeval (MvPolynomial.X j) Q) =
+      MvPolynomial.C c * Polynomial.aeval (MvPolynomial.X i) (derivative^[k] P) * Polynomial.aeval (MvPolynomial.X j) Q := by
+    induction k with
+    | zero => rfl
+    | succ k ih =>
+      simp only [Function.iterate_succ_apply', ih, pderiv_mul, pderiv_C, zero_mul, zero_add,
+        pderiv_aeval_coordinate, pderiv_aeval_other h, mul_zero, add_zero]
+  rw [first]
+  induction l with
+  | zero => rfl
+  | succ l ih =>
+    simp only [Function.iterate_succ_apply', ih, pderiv_mul, pderiv_C, zero_mul, zero_add,
+      pderiv_aeval_coordinate, pderiv_aeval_other h.symm, mul_zero]
+
+end CoordinatePolynomials
 
 private theorem intWeight_eq (x y : ℤ) : intWeight x y = if x = y then 1 else 0 := by
   by_cases h : x = y <;> simp [intWeight, h, sub_eq_zero]

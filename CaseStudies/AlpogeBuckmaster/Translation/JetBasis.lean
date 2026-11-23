@@ -111,6 +111,14 @@ private theorem nodal_taylor_coeff (depth p k : ℕ) (u w : Expr V .real) :
   push_cast
   simp [div_eq_mul_inv]
 
+/-- Changing the scalar expressions for a normalized coordinate or signed width
+preserves the nodal derivative whenever their interpreted values agree. -/
+theorem nodal_eval_congr (depth p k : ℕ) (u w u' w' : Expr V .real)
+    (hu : u.eval env = u'.eval env) (hw : w.eval env = w'.eval env) :
+    (nodal depth p k u w).eval env = (nodal depth p k u' w').eval env := by
+  apply Complex.ofReal_injective
+  rw [nodal_taylor_coeff, nodal_taylor_coeff, hu, hw]
+
 /-- Physical derivatives of the left Hermite basis at every query. -/
 theorem nodalLeft_derivative (depth p k : ℕ) (z lo hi : Expr V .real) :
     (((nodal depth p k ((z-lo)/(hi-lo)) (hi-lo)).eval env : ℝ) : ℂ) =

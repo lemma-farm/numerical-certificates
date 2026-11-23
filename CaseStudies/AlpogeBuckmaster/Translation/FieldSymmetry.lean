@@ -1,5 +1,5 @@
 import Translation.FieldClasses
-import Translation.JetCoefficients
+import Translation.JetReflection
 import Auxiliary.ShiftMesh
 
 namespace AlpogeBuckmaster.Translation.ProfileKey
@@ -10,17 +10,20 @@ attribute [local irreducible] Region.Mem
 
 private theorem stream_sym (t x : JetSpline.Axis) (realCoef : Bool) (v : Tensor (JetSpline.Data t x))
     (h : ∀ ε : ℝ, 0 < ε → (streamRules t x realCoef).conclusion.Mem v (.cons (fun _ => ε) .nil)) :
-    IsSymmetricAxis (JetSpline.decode t x v).xAxis := by
-  apply JetSpline.symmetric_axis t x v true false
+    let H := JetSpline.decode t x v
+    IsSymmetricAxis H.xAxis ∧ H.IsReflectFixed true := by
+  apply JetSpline.reflection_conditions t x true false v
   intro ε he
   have pass := h ε he
   cases realCoef <;> simp only [streamRules,Bool.false_eq_true,↓reduceIte,Region.inter_mem] at pass <;>
-    (have h := pass.1; unfold Region.Mem at h; exact h.1)
+    exact pass.1
 
 private theorem axis_sym (s : Layout) (d : ℕ) (l j : ℤ) (whole : Bool) (ht hx)
     (w : (axisCertificate s d l j whole ht hx).witness) :
-    IsSymmetricAxis (JetSpline.decode s.radialT s.radialX (block w.val (radial s) _)).xAxis ∧
-    IsSymmetricAxis (JetSpline.decode s.polarT s.polarX (block w.val (polar s) _)).xAxis := by
+    let R := JetSpline.decode s.radialT s.radialX (block w.val (radial s) _)
+    let P := JetSpline.decode s.polarT s.polarX (block w.val (polar s) _)
+    (IsSymmetricAxis R.xAxis ∧ R.IsReflectFixed true) ∧
+      (IsSymmetricAxis P.xAxis ∧ P.IsReflectFixed true) := by
   have pass (ε : ℝ) (he : 0 < ε) := w.property (.cons (fun _ => ε) .nil)
     (by unfold Region.Mem; exact ⟨fun _ => he,trivial⟩)
   simp only [axisCertificate,Region.inter_mem] at pass
@@ -79,25 +82,20 @@ private theorem axis_real (s : Layout) (d : ℕ) (whole : Bool) (ht hx)
 
 private theorem conj_sym (s : Layout) (k : Key) (hm hr hp)
     (w : (nonaxisCertificate s k hm hr hp).witness) (fixed : 2*k.timeLabel=k.azimuth ∧ k.phaseIndex=0) :
-    IsSymmetricAxis (JetSpline.decode s.radialT s.radialX (block w.val (radial s) _)).xAxis ∧
-    IsSymmetricAxis (JetSpline.decode s.polarT s.polarX (block w.val (polar s) _)).xAxis := by
+    let R := JetSpline.decode s.radialT s.radialX (block w.val (radial s) _)
+    let P := JetSpline.decode s.polarT s.polarX (block w.val (polar s) _)
+    (IsSymmetricAxis R.xAxis ∧ R.IsConjReflectFixed false) ∧
+      (IsSymmetricAxis P.xAxis ∧ P.IsConjReflectFixed true) := by
   obtain ⟨v,ok⟩ := w
   dsimp only [nonaxisCertificate] at ok
   rw [ite_eq_left fixed] at ok
   have pass (ε : ℝ) (he : 0 < ε) := ok (.cons (fun _ => ε) .nil)
     (by unfold Region.Mem; exact ⟨fun _ => he,trivial⟩)
   simp only [Region.inter_mem] at pass
-  constructor
-  · apply JetSpline.symmetric_axis _ _ _ false true
-    intro ε he
-    have h := block_pass _ _ _ _ (pass ε he).2.1
-    unfold Region.Mem at h
-    exact h.1
-  · apply JetSpline.symmetric_axis _ _ _ true true
-    intro ε he
-    have h := block_pass _ _ _ _ (pass ε he).2.2
-    unfold Region.Mem at h
-    exact h.1
+  exact ⟨JetSpline.reflection_conditions _ _ false true _
+      (fun ε he => block_pass _ _ _ _ (pass ε he).2.1),
+    JetSpline.reflection_conditions _ _ true true _
+      (fun ε he => block_pass _ _ _ _ (pass ε he).2.2)⟩
 
 /-- The extra complex axis coefficient of a self-negative key has zero imaginary part. -/
 private theorem axis_im_zero (s : Layout) (d : ℕ) (whole : Bool) (ht hx)
@@ -126,14 +124,15 @@ namespace AlpogeBuckmaster.Translation.ProfileField
 open NumericalCertificates Breakdown.CertCell.GivenShape
 noncomputable section
 
-/-- Knot reversal for the two axis splines and for the two nonaxis splines
-when conjugate reflection fixes the key, on the paper's actual lookup. -/
-theorem givenJets_symmetric_axes (c : Chart) (rs : List Member) (w : (certificate c rs).witness)
+/-- Reflection of both the knots and the coefficients at the actual field lookup. -/
+theorem givenJets_reflection (c : Chart) (rs : List Member) (w : (certificate c rs).witness)
     (k : FieldKey) (hk : k ∈ (givenJets c rs w.val).keys) :
     let J := (givenJets c rs w.val).data k
-    (k.label.1 = 0 → IsSymmetricAxis J.stream.xAxis ∧ IsSymmetricAxis J.swirl.xAxis) ∧
+    (k.label.1 = 0 → (IsSymmetricAxis J.stream.xAxis ∧ J.stream.IsReflectFixed true) ∧
+      (IsSymmetricAxis J.swirl.xAxis ∧ J.swirl.IsReflectFixed true)) ∧
     (k.label.1 ≠ 0 → k.flipKey.negKey = k →
-      IsSymmetricAxis J.radial.xAxis ∧ IsSymmetricAxis J.polar.xAxis) := by
+      (IsSymmetricAxis J.radial.xAxis ∧ J.radial.IsConjReflectFixed false) ∧
+      (IsSymmetricAxis J.polar.xAxis ∧ J.polar.IsConjReflectFixed true)) := by
   simp only [givenJets_keys,List.mem_toFinset,List.mem_map] at hk
   obtain ⟨r,member,rfl⟩ := hk
   obtain ⟨pre,post,rfl⟩ := List.mem_iff_append.mp member
@@ -150,6 +149,18 @@ theorem givenJets_symmetric_axes (c : Chart) (rs : List Member) (w : (certificat
     change -(k.timeLabel-k.azimuth)=k.timeLabel at time
     change -k.phaseIndex=k.phaseIndex at phase
     exact ProfileKey.conj_sym (layout c g) k hm hr hp (memberWitness c pre _ post w) (by omega)
+
+/-- Knot reversal for the two axis splines and for the two nonaxis splines
+when conjugate reflection fixes the key, on the paper's actual lookup. -/
+theorem givenJets_symmetric_axes (c : Chart) (rs : List Member) (w : (certificate c rs).witness)
+    (k : FieldKey) (hk : k ∈ (givenJets c rs w.val).keys) :
+    let J := (givenJets c rs w.val).data k
+    (k.label.1 = 0 → IsSymmetricAxis J.stream.xAxis ∧ IsSymmetricAxis J.swirl.xAxis) ∧
+    (k.label.1 ≠ 0 → k.flipKey.negKey = k →
+      IsSymmetricAxis J.radial.xAxis ∧ IsSymmetricAxis J.polar.xAxis) := by
+  have h := givenJets_reflection c rs w k hk
+  exact ⟨fun h₀ => ⟨(h.1 h₀).1.1,(h.1 h₀).2.1⟩,
+    fun h₁ fixed => ⟨(h.2 h₁ fixed).1.1,(h.2 h₁ fixed).2.1⟩⟩
 
 /-- The `typeTwo_start` field of `IsGivenJetData` for the actual key lookup
 and the two coefficient blocks of this witness. -/
@@ -222,6 +233,27 @@ theorem givenJets_self_conj (c : Chart) (rs : List Member) (w : (certificate c r
     obtain rfl : j = 0 := by omega
     exact ProfileKey.axis_real (layout c g) c.originDegree c.wholeOrigin ht hx
       (memberWitness c pre _ post w)
+
+/-- All twelve requirements of the authors' jet-data record follow from one
+profile-field witness, with the same finite key set and coefficient blocks. -/
+theorem isGivenJetData_of_witness (c : Chart) (rs : List Member) (w : (certificate c rs).witness) :
+    IsGivenJetData (givenJets c rs w.val) where
+  one_per_orbit := givenJets_one_per_orbit c rs w
+  radial_class k hk hn := ((givenJets_classes c rs w k hk).1 hn).1
+  polar_class k hk hn := ((givenJets_classes c rs w k hk).1 hn).2
+  stream_class k hk h := ((givenJets_classes c rs w k hk).2 h).1
+  swirl_class k hk h := ((givenJets_classes c rs w k hk).2 h).2
+  lowOrder_ge k hk := (givenJets_orders c rs w.val k hk).1
+  highOrder_pos k hk := (givenJets_orders c rs w.val k hk).2
+  typeTwo_symmetric k hk := (givenJets_symmetric_axes c rs w k hk).1
+  typeTwo_odd k hk h :=
+    let refl := (givenJets_reflection c rs w k hk).1 h
+    ⟨refl.1.2,refl.2.2⟩
+  typeTwo_start := givenJets_typeTwo_start c rs w
+  self_conj := givenJets_self_conj c rs w
+  self_conj_flip k hk hn fixed :=
+    let refl := (givenJets_reflection c rs w k hk).2 hn fixed
+    ⟨refl.1.1,refl.2.1,refl.1.2,refl.2.2⟩
 
 end
 end AlpogeBuckmaster.Translation.ProfileField
