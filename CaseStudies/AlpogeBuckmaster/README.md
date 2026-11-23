@@ -77,7 +77,7 @@ The approximate period and orders of magnitude have no certified tolerance in th
 
 ## Build
 
-From this folder, run `lake exe cache get` and `lake build`. Both packages use Lean and mathlib v4.36.0. The upstream extraction is from the authors’ Lean v4.33.1 release. The raw target `lake build Claims` uses only the local definitions and mathlib. The full case-study build also compiles the repository’s DSL and interpreter with the case-study toolchain for the translation proofs.
+From this folder, run `lake exe cache get` and `lake build`. Both packages use Lean and mathlib v4.36.0. The upstream extraction is from the authors’ Lean v4.33.1 release. The raw target `lake build Claims` uses only the local definitions and mathlib. The full case-study build also compiles the repository’s DSL and interpreter with the case-study toolchain for the translation proofs. Run `python3 scripts/check_upstream_field.py` from this folder to compare all 19 extracted modules with the pinned definitions and check the joint field translation with the upstream analytic proofs. This command fetches the upstream source and reuses the same mathlib build.
 
 ## DSL translation
 
