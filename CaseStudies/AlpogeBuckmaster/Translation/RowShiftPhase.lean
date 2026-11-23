@@ -8,10 +8,12 @@ namespace AlpogeBuckmaster.Translation.ShiftEnclosure
 open NumericalCertificates RealNode ProfileField
 noncomputable section
 
-private def familyData (s : Layout) (w : Tensor (Data s)) : Tensor (FamilyData s.chart s.centre s.tangents) :=
+/-- The family block read by the shift evaluator. -/
+def familyData (s : Layout) (w : Tensor (Data s)) : Tensor (FamilyData s.chart s.centre s.tangents) :=
   (slice (.here : Slot [Data s] _) scalarWidth).eval (.cons w .nil)
 
-private def referenceData (s : Layout) (w : Tensor (Data s)) : Tensor (ProfileField.Data (refC s) s.refMembers) :=
+/-- The independent reference block read by the shift evaluator. -/
+def referenceData (s : Layout) (w : Tensor (Data s)) : Tensor (ProfileField.Data (refC s) s.refMembers) :=
   (slice (.here : Slot [Data s] _) (offRef s)).eval (.cons w .nil)
 
 attribute [local irreducible] Region.Mem
@@ -29,7 +31,8 @@ private theorem profileBlocks (s : Layout) (w : (certificate s).witness)
   exact ⟨block_mem s scalarWidth _ w.val x _ ε rfl h.2.1,
     block_mem s (offRef s) _ w.val x _ ε rfl h.2.2.1⟩
 
-private def familyWitness (s : Layout) (w : (certificate s).witness) :
+/-- The shared shift witness certifies the entire affine family. -/
+def familyWitness (s : Layout) (w : (certificate s).witness) :
     (affineCertificate s.chart s.centre s.tangents s.arity).witness := by
   refine ⟨familyData s w.val,?_⟩
   intro xs
@@ -39,7 +42,8 @@ private def familyWitness (s : Layout) (w : (certificate s).witness) :
   unfold Region.Mem at hp
   exact (profileBlocks s w ε hp.1).1
 
-private def referenceWitness (s : Layout) (w : (certificate s).witness) :
+/-- The shared shift witness also certifies the independent reference field. -/
+def referenceWitness (s : Layout) (w : (certificate s).witness) :
     (ProfileField.certificate (refC s) s.refMembers).witness := by
   refine ⟨referenceData s w.val,?_⟩
   intro xs

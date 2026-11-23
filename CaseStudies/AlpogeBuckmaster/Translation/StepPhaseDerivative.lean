@@ -54,6 +54,25 @@ private theorem radial_continuous (w : (certificate n d).witness) :
     rw [show S.eval (t r) = 0 by simpa only [Fin.val_zero,(end_pieces w).1,Polynomial.eval_zero] using h,zero_div]
   · exact ((continuous_step w).comp ct maps r hr).div continuousWithinAt_id hp.ne'
 
+/-- On positive squared radii the phase is differentiable by the fundamental
+theorem of calculus and the square-root chain rule. -/
+theorem stepPhase_hasDerivAt (w : (certificate n d).witness) {s : ℝ} (hs : 0 < s) :
+    let L := chartLength (n:=n) (d:=d) w.val
+    let S := decode n d w.val
+    let R := Real.sqrt s
+    HasDerivAt (stepPhase L S) (S.eval (R/(R+L))/R*(1/(2*R))) s := by
+  intro L S R
+  let f := fun r : ℝ => S.eval (r/(r+L))/r
+  have hR : 0 < R := Real.sqrt_pos.mpr hs
+  have hc : ContinuousOn f (Ici 0) := radial_continuous w
+  have hi : IntervalIntegrable f volume 0 R := by
+    apply ContinuousOn.intervalIntegrable
+    rw [uIcc_of_le hR.le]
+    exact hc.mono Icc_subset_Ici_self
+  have hm := (hc.mono Ioi_subset_Ici_self).stronglyMeasurableAtFilter (μ:=volume) isOpen_Ioi R hR
+  exact (intervalIntegral.integral_hasDerivAt_right hi hm
+    ((hc R hR.le).continuousAt (Ici_mem_nhds hR))).comp s (Real.hasDerivAt_sqrt hs.ne')
+
 /-- The scaled-slope output is the derivative of the authors' phase,
 multiplied by twice the squared radius. This includes the origin. -/
 theorem evaluate_scaledDerivative (w : (certificate n d).witness) (s : ℝ) (o : Coord []) :
@@ -61,23 +80,13 @@ theorem evaluate_scaledDerivative (w : (certificate n d).witness) (s : ℝ) (o :
       2*s*deriv (stepPhase (chartLength (n:=n) (d:=d) w.val) (decode n d w.val)) s := by
   let L := chartLength (n:=n) (d:=d) w.val
   let S := decode n d w.val
-  let f := fun r : ℝ => S.eval (r/(r+L))/r
   refine (evaluate_stepValue w s o).trans ?_
   change S.eval (Real.sqrt s/(Real.sqrt s+L)) = 2*s*deriv (stepPhase L S) s
   by_cases hs : 0 < s
   · let R := Real.sqrt s
-    have hR : 0 < R := Real.sqrt_pos.mpr hs
-    have hc : ContinuousOn f (Ici 0) := radial_continuous w
-    have hi : IntervalIntegrable f volume 0 R := by
-      apply ContinuousOn.intervalIntegrable
-      rw [uIcc_of_le hR.le]
-      exact hc.mono Icc_subset_Ici_self
-    have hm := (hc.mono Ioi_subset_Ici_self).stronglyMeasurableAtFilter (μ:=volume) isOpen_Ioi R hR
-    have hd := (intervalIntegral.integral_hasDerivAt_right hi hm
-      ((hc R hR.le).continuousAt (Ici_mem_nhds hR))).comp s (Real.hasDerivAt_sqrt hs.ne')
-    change HasDerivAt (stepPhase L S) (f R*(1/(2*R))) s at hd
-    rw [hd.deriv]
+    rw [(stepPhase_hasDerivAt w hs).deriv]
     change S.eval (R/(R+L)) = 2*s*(S.eval (R/(R+L))/R*(1/(2*R)))
+    have hR : 0 < R := Real.sqrt_pos.mpr hs
     have sq : R^2=s := Real.sq_sqrt hs.le
     rw [← sq]
     field_simp

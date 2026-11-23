@@ -109,7 +109,8 @@ theorem prepare_axis_member (c : Chart) (pre post : List Member) (g : MeshLayout
       (.here : Slot [rep.localData c] _) (.cons u .nil) 0 size ⟨0,hm⟩)
   exact prepare_space s v q σ y _ (read.trans (memberChartLength c pre rep post w))
 
-private theorem chartRadius_at_point (P : ShapeParams) (pos : 0 < P.chartLength) (y : Space) :
+/-- At a physical point, the inverse chart recovers its Euclidean radius. -/
+theorem chartRadius_at_point (P : ShapeParams) (pos : 0 < P.chartLength) (y : Space) :
     chartRadius P (chartCoord P y) = ‖y‖ := by
   let r := ‖y‖
   have den : r + P.chartLength ≠ 0 := (add_pos_of_nonneg_of_pos (norm_nonneg y) pos).ne'
