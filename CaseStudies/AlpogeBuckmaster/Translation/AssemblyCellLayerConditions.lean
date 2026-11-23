@@ -1,5 +1,5 @@
 import Translation.AssemblyCellLayerElimination
-import Translation.AssemblyRowFunctionals
+import Translation.AssemblyRowMapQuadrature
 import Translation.AssemblyRowBand
 import Translation.AssemblyCellLayerProjectionReplay
 
@@ -49,7 +49,9 @@ theorem entryConditions_of_checks
     (cross : AssemblyRows.BandCrossChecks crossBounds (bandFields L w))
     {projected : TailProjectionTables (decodeEntries L w s).assembly}
     (tail : TailProjectionChecks crossBounds projected)
-    (rowMap : AssemblyRows.RowMapChecks (decodeEntries L w s).assembly s.rows rangeWidth columns)
+    (actuator : AssemblyRows.ActuatorQuadratureMatches (decodeEntries L w s).assembly)
+    (rowMap : AssemblyRows.FiniteRowMapChecks crossBounds (fun K => (energy K).basis)
+      s.rows rangeWidth columns)
     (hTree : raw.Matches tree) (hEnergy : ∀ K, (energy K).Matches R)
     (elimination : EliminationChecks L w s columns tree raw energy) :
     CellLayerEntryConditions D R T e (decodeEntries L w s) where
@@ -58,7 +60,9 @@ theorem entryConditions_of_checks
   potential := companion.potential
   pairing := companion.pairing
   rows := check.row_conditions inst
-  row_functionals := AssemblyRows.rowFunctionalConditions_of_checks functions rowMap
+  row_functionals := AssemblyRows.rowFunctionalConditions_of_checks functions
+    (AssemblyRows.rowMapChecks_of_finite inst.values.mesh_valid functions.cell_conditions
+      (fun K => (hEnergy K).basis) (fun K => (hEnergy K).degree) actuator rowMap)
     (AssemblyRows.rowBand_of_crossChecks
       (fun K => bandFields_matches L w s.actuatorModel K (D.mesh.band K))
       inst.values.mesh_valid cross)
