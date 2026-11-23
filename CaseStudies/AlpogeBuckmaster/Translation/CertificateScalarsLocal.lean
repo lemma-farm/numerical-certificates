@@ -13,12 +13,16 @@ private def scalar (x : ℝ) : Tensor R0 := fun _ => x
 private theorem scalar_forall (P : Prop) : (∀ _ : Coord [], P) ↔ P :=
   ⟨fun h => h (fun i => Fin.elim0 i), fun h _ => h⟩
 
-def defectSizeArgs (d : ExtendedCertificateData k) (q : Fin k → ℝ) (ε : ℝ) :
+def defectSizeArgsFor (d : ExtendedCertificateData k) (q gap : Fin k → ℝ) (ε : ℝ) :
     Tuple Tensor [R0, R0, R0, Vec k, R0, R0, R0, R0, R0, R0] :=
   .cons (scalar (d.defectBound q)) (.cons (scalar (d.defectRowBound q)) (.cons (scalar d.defectMax)
-    (.cons (fun o => d.targetGap q (o 0)) (.cons (scalar d.coerciveL2) (.cons (scalar d.coercivePin)
+    (.cons (fun o => gap (o 0)) (.cons (scalar d.coerciveL2) (.cons (scalar d.coercivePin)
     (.cons (scalar d.rowBound) (.cons (scalar d.gapSize) (.cons (scalar d.sizeBound)
     (.cons (scalar ε) .nil)))))))))
+
+def defectSizeArgs (d : ExtendedCertificateData k) (q : Fin k → ℝ) (ε : ℝ) :
+    Tuple Tensor [R0, R0, R0, Vec k, R0, R0, R0, R0, R0, R0] :=
+  defectSizeArgsFor d q (d.targetGap q) ε
 
 private theorem defectSize_eval (d : ExtendedCertificateData k) (q : Fin k → ℝ) (ε : ℝ) :
     (defectSize k).eval (defectSizeArgs d q ε) =
