@@ -108,7 +108,7 @@ def evaluate (t x : Axis) (dt dx : Nat) :
 at a common chart coordinate. Sum the increments up to the clamped point and
 include the first left endpoint. At shared knots the increments telescope
 through order a.order. The mesh must satisfy its certificate. -/
-private def pointBasis (a : Axis) (k : Slot Γ (Vec (a.cells+1))) (z : Slot Γ R0) :
+def pointBasis (a : Axis) (k : Slot Γ (Vec (a.cells+1))) (z : Slot Γ R0) :
     Step Γ (Mat 2 a.width) :=
   ∑ᵀ (o,h) over [k[i] as lo, k[j] as hi, z] =>
     let u := minUnit ((z-lo)/(hi-lo))
