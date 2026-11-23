@@ -178,7 +178,7 @@ theorem maskMargin_eval (r m ε : ℝ) :
   dsimp only [result, maskMargin, withInputs, inputRefs, liftRefs, withBound, withVars, scalarSlot,
     Tuple.get]
   simp only [TensorMap.eval, Step.eval, selectTensors, sumPositions, lookup, Expr.eval, Tuple.get, Int.cast_one]
-  by_cases h : r = 0 <;> simp [h, sum_scalar]
+  by_cases h : r = 0 <;> simp [h]
 
 end
 end AlpogeBuckmaster.Translation.CellLeafQuery
