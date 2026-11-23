@@ -83,6 +83,33 @@ private theorem block_prefix (w : Tensor (Vec total)) (m offset n : ℕ)
   refine Eq.trans ?_ (read w offset n (hn.trans hm) i).symm
   simpa only [Nat.zero_add] using read w 0 m (by omega) j
 
+
+/-- The verified meshes use the exact two blocks that the key evaluator reads. -/
+theorem nonaxis_mesh_blocks (s : Layout) (k : Key) (hm hr hp)
+    (w : (nonaxisCertificate s k hm hr hp).witness) :
+    ∃ a : (JetSpline.mesh s.radialT s.radialX).witness,
+    ∃ b : (JetSpline.mesh s.polarT s.polarX).witness,
+      a.val = block w.val (radial s) _ ∧ b.val = block w.val (polar s) _ := by
+  let meshes := meshWitnesses s w.val (nonaxisPass s k hm hr hp w)
+  exact ⟨meshes.1,meshes.2,rfl,rfl⟩
+
+/-- The stream and swirl are checked on a common prefix of the axis data.
+Slicing this prefix gives the same two jet tensors as slicing the full data. -/
+theorem axis_mesh_blocks (s : Layout) (d : ℕ) (l j : ℤ) (whole : Bool) (ht hx)
+    (w : (axisCertificate s d l j whole ht hx).witness) :
+    ∃ a : (JetSpline.mesh s.radialT s.radialX).witness,
+    ∃ b : (JetSpline.mesh s.polarT s.polarX).witness,
+      a.val = block w.val (radial s) _ ∧ b.val = block w.val (polar s) _ := by
+  let m := (Data s).shape.head!
+  let v := block w.val 0 m
+  let meshes := meshWitnesses s v (axisPass s d l j whole ht hx w)
+  have size : m ≤ (AxisData s d).shape.head! := by change m ≤ m+3+(d+1); omega
+  refine ⟨meshes.1,meshes.2,?_,?_⟩
+  · exact (show meshes.1.val = block v (radial s) _ from rfl).trans
+      (block_prefix w.val m (radial s) _ size (Nat.le_add_right _ _))
+  · exact (show meshes.2.val = block v (polar s) _ from rfl).trans
+      (block_prefix w.val m (polar s) _ size le_rfl)
+
 end
 end AlpogeBuckmaster.Translation.ProfileKey
 
@@ -103,9 +130,12 @@ theorem nonaxis_jet_classes (c : Chart) (pre post : List Member) (g : MeshLayout
   rw [givenJets_at]
   let W := memberWitness c pre r post w
   let s := layout c g
-  let meshes := ProfileKey.meshWitnesses s W.val (ProfileKey.nonaxisPass s k hm hr hp W)
-  exact ⟨JetSpline.decoded_class _ _ meshes.1 _ _ hr g.radialX_order,
-    JetSpline.decoded_class _ _ meshes.2 _ _ g.polarT_order hp⟩
+  obtain ⟨a,b,ha,hb⟩ := nonaxis_mesh_blocks s k hm hr hp W
+  have h := JetSpline.decoded_class _ _ a _ _ hr g.radialX_order
+  have h' := JetSpline.decoded_class _ _ b _ _ g.polarT_order hp
+  rw [ha] at h
+  rw [hb] at h'
+  exact ⟨h,h'⟩
 
 /-- The stream and swirl use the same coefficients as the mesh tests on the
 prefix of the axis data. The complex axis coefficient and origin follow that prefix. -/
@@ -120,23 +150,12 @@ theorem axis_jet_classes (c : Chart) (pre post : List Member) (g : MeshLayout)
   rw [givenJets_at]
   let W := memberWitness c pre r post w
   let s := layout c g
-  let m := (ProfileKey.Data s).shape.head!
-  let v := block W.val 0 m
-  let meshes := ProfileKey.meshWitnesses s v (ProfileKey.axisPass s c.originDegree l j c.wholeOrigin ht hx W)
-  have stream := JetSpline.decoded_class _ _ meshes.1 _ _ ht hx
-  have swirl := JetSpline.decoded_class _ _ meshes.2 _ _ g.polarT_order g.polarX_order
-  let a := (JetSpline.Data g.radialT g.radialX).shape.head!
-  let b := (JetSpline.Data g.polarT g.polarX).shape.head!
-  change IsJetClass 2 2 (JetSpline.decode _ _ (block v (header c) a)) at stream
-  change IsJetClass 1 1 (JetSpline.decode _ _ (block v (header c+a) b)) at swirl
-  have size : m ≤ r.localSize c := by change m ≤ m+3+(c.originDegree+1); omega
-  have sizeA : header c+a ≤ m := by change header c+a ≤ header c+a+b; omega
-  have sizeB : header c+a+b ≤ m := le_rfl
-  rw [show block v (header c) a = block W.val (header c) a from
-    ProfileKey.block_prefix W.val m _ a size sizeA] at stream
-  rw [show block v (header c+a) b = block W.val (header c+a) b from
-    ProfileKey.block_prefix W.val m _ b size sizeB] at swirl
-  exact ⟨stream,swirl⟩
+  obtain ⟨a,b,ha,hb⟩ := axis_mesh_blocks s c.originDegree l j c.wholeOrigin ht hx W
+  have h := JetSpline.decoded_class _ _ a _ _ ht hx
+  have h' := JetSpline.decoded_class _ _ b _ _ g.polarT_order g.polarX_order
+  rw [ha] at h
+  rw [hb] at h'
+  exact ⟨h,h'⟩
 
 /-- All four class requirements of `IsGivenJetData` on the decoded finite key set. -/
 theorem givenJets_classes (c : Chart) (rs : List Member) (w : (certificate c rs).witness)
