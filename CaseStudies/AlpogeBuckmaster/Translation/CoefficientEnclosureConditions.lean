@@ -1,5 +1,6 @@
 import Auxiliary.CoefficientEnclosureChecks
 import Translation.CoefficientEnclosureLabels
+import Translation.CoefficientEnclosureDerivatives
 import Translation.ModeCover
 
 namespace AlpogeBuckmaster.Translation.CoefficientEnclosure
@@ -96,25 +97,41 @@ theorem covers (cls : s.Bucket → C) (ι : Label) (p : Plane) (hp : p ∈ halfP
 
 end CoverData
 
+/-- Pointwise coefficient samples to which the finite tests are applied. -/
+structure CoverSamples (D : CellLayerData k C nE nM) (s : Layout nE nM)
+    (A : CoverData D s) where
+  floor : ∀ i : CoverIndex D s, Parameter D → A.region i → ModeCoefficients
+  resolved : ∀ K, Parameter D → ResolvedLabel D K → (D.mesh.box K).rect → ModeCoefficients
+
+def CoverSamples.exact (D : CellLayerData k C nE nM) (s : Layout nE nM)
+    (cls : s.Bucket → C) (A : CoverData D s) : CoverSamples D s A where
+  floor i q p := pointModeCoefficients
+    (lowCoefficients (A.bounds cls i) (D.pieces q) (D.bounds q) D.cert.weightFn p)
+  resolved _ q ι p := (finitePointData s (harmonicTable s) cls (D.pieces q) (D.cert.period q)
+    (D.bounds q) D.cert.weightFn ι p).coefficients
+
 structure CoverChecks (w : Tensor W) (D : CellLayerData k C nE nM)
-    (s : Layout nE nM) (cls : s.Bucket → C) (A : CoverData D s) where
+    (s : Layout nE nM) (cls : s.Bucket → C) (A : CoverData D s)
+    (samples : CoverSamples D s A := CoverSamples.exact D s cls A) where
   pieces : ∀ i, LocalPieces w D s (CoverData.bucket i) (A.region i) (A.pieces i)
   floor : ∀ i, Replay w (shapes := [[],[],[],[],[]]) floorTest
     (fun a : Parameter D × A.region i × Slack =>
-      pointFloorArgs (lowCoefficients (A.bounds cls i) (D.pieces a.1) (D.bounds a.1) D.cert.weightFn a.2.1)
-        a.2.1 A.floor a.2.2)
+      floorArgs (samples.floor i a.1 a.2.1) a.2.1 A.floor a.2.2)
   resolved : ∀ K, Replay w (shapes := [[],[],[],[],[]]) resolvedTest
     (fun a : Parameter D × ResolvedLabel D K × (D.mesh.box K).rect × Slack =>
-      resolvedArgs (A.resolvedLow K a.2.1)
-        (finitePointData s (harmonicTable s) cls (D.pieces a.1) (D.cert.period a.1) (D.bounds a.1)
-          D.cert.weightFn a.2.1 a.2.2.1).coefficients a.2.2.2)
+      resolvedArgs (A.resolvedLow K a.2.1) (samples.resolved K a.1 a.2.1 a.2.2.1) a.2.2.2)
   resolvedFloor : ∀ K, Replay w (shapes := [[],[],[],[],[]]) floorTest
     (fun a : ResolvedLabel D K × (D.mesh.box K).rect × Slack =>
       floorArgs (A.resolvedLow K a.1) a.2.1 A.resolvedFloor a.2.2)
 
-theorem CoverChecks.sound {w : Tensor W} {D : CellLayerData k C nE nM}
-    {s : Layout nE nM} {cls : s.Bucket → C} {A : CoverData D s}
-    (checks : CoverChecks w D s cls A) (links : LabelLinks D s cls) :
+theorem CoverChecks.sound_lower {w : Tensor W} {D : CellLayerData k C nE nM}
+    {s : Layout nE nM} {cls : s.Bucket → C} {A : CoverData D s} {samples : CoverSamples D s A}
+    (checks : CoverChecks w D s cls A samples) (links : LabelLinks D s cls)
+    (floorLower : ∀ i q p, CoefficientsLE (samples.floor i q p)
+      (pointModeCoefficients ((A.bounds cls i).lowCoef (D.pieces q) (D.bounds q) D.cert.weightFn p)))
+    (resolvedLower : ∀ K q ι p, CoefficientsLE (samples.resolved K q ι p)
+      (ModeCoefficients.ofPieces (D.pieces q) (D.cert.period q) (D.bounds q)
+        D.cert.weightFn D.azimuthOrder ι p)) :
     CoefficientConditions D (A.decode cls) where
   valid := by
     intro q hq j
@@ -126,36 +143,23 @@ theorem CoverChecks.sound {w : Tensor W} {D : CellLayerData k C nE nM}
   floor_bound := by
     intro q hq j p hp
     let i : CoverIndex D s := CoverData.index.symm j
-    let a := (A.bounds cls i).lowCoef (D.pieces q) (D.bounds q) D.cert.weightFn p
-    apply (floorTest_iff ⟨a.hess,a.curlGrad,a.curl,a.grad,a.vel⟩ p A.floor).1
-    intro ε hε
-    let b := lowCoefficients (A.bounds cls i) (D.pieces q) (D.bounds q) D.cert.weightFn p
-    have hb : b = a := lowCoefficients_eq _ _ _ _ _
-    have h : allPositive [[],[],[],[],[]] (floorTest.eval (pointFloorArgs b p A.floor ε)) :=
-      (checks.floor i).positive (⟨q,hq⟩,⟨p,hp⟩,⟨ε,hε⟩)
-    exact hb ▸ h
+    let a := samples.floor i ⟨q,hq⟩ ⟨p,hp⟩
+    have checked := (floorTest_iff a p A.floor).1
+      (fun ε hε => (checks.floor i).positive (⟨q,hq⟩,⟨p,hp⟩,⟨ε,hε⟩))
+    have lower := floorLower i ⟨q,hq⟩ ⟨p,hp⟩
+    exact ⟨checked.1.trans lower.1, checked.2.1.trans lower.2.1,
+      checked.2.2.1.trans lower.2.2.1, checked.2.2.2.1.trans lower.2.2.2.1,
+      checked.2.2.2.2.trans (mul_le_mul_of_nonneg_left lower.2.2.2.2
+        (add_nonneg (sq_nonneg _) (sq_nonneg _)))⟩
   resolved_valid := by
     intro q hq K ι hι p hp
     let l : ResolvedLabel D K := ⟨ι,hι⟩
-    let a := ModeCoefficients.ofPieces (D.pieces q) (D.cert.period q) (D.bounds q) D.cert.weightFn
-      D.azimuthOrder ι p
-    have hs : (D.bounds q).harmonics ⊆ (harmonicTable s).support := by
-      rw [harmonicTable_support]
-      exact links.harmonics q hq
-    let b := (finitePointData s (harmonicTable s) cls (D.pieces q) (D.cert.period q) (D.bounds q)
-      D.cert.weightFn ι p).coefficients
-    have coeff : b = a := by
-      dsimp only [a,b]
-      rw [links.azimuth]
-      exact finiteModeCoefficients_eq s (harmonicTable s) cls (D.pieces q) (D.cert.period q) (D.bounds q)
-        D.cert.weightFn ι p hs (links.classification q hq ι) (links.eps q hq) (links.mu q hq)
-    have eq : (A.decode cls).resolvedLow K ι = A.resolvedLow K l := A.resolvedLowAt_eq K l
-    rw [eq]
-    apply (resolvedTest_iff (A.resolvedLow K l) a).1
-    intro ε hε
-    have h : allPositive [[],[],[],[],[]] (resolvedTest.eval (resolvedArgs (A.resolvedLow K l) b ε)) :=
-      (checks.resolved K).positive (⟨q,hq⟩,l,⟨p,hp⟩,⟨ε,hε⟩)
-    exact coeff ▸ h
+    let a := samples.resolved K ⟨q,hq⟩ l ⟨p,hp⟩
+    rw [show (A.decode cls).resolvedLow K ι = A.resolvedLow K l from A.resolvedLowAt_eq K l]
+    have checked : CoefficientsLE (A.resolvedLow K l) a :=
+      (resolvedTest_iff (A.resolvedLow K l) a).1
+        (fun ε hε => (checks.resolved K).positive (⟨q,hq⟩,l,⟨p,hp⟩,⟨ε,hε⟩))
+    exact checked.trans (resolvedLower K ⟨q,hq⟩ l ⟨p,hp⟩)
   resolved_floor := by
     intro K ι hι p hp
     let l : ResolvedLabel D K := ⟨ι,hι⟩
@@ -164,6 +168,26 @@ theorem CoverChecks.sound {w : Tensor W} {D : CellLayerData k C nE nM}
     have eq : (A.decode cls).resolvedLow K ι = A.resolvedLow K l := A.resolvedLowAt_eq K l
     rw [eq]
     exact h
+
+theorem CoverChecks.sound {w : Tensor W} {D : CellLayerData k C nE nM}
+    {s : Layout nE nM} {cls : s.Bucket → C} {A : CoverData D s}
+    (checks : CoverChecks w D s cls A) (links : LabelLinks D s cls) :
+    CoefficientConditions D (A.decode cls) := by
+  apply checks.sound_lower links
+  · intro i q p
+    change CoefficientsLE (pointModeCoefficients (lowCoefficients _ _ _ _ _)) _
+    rw [lowCoefficients_eq]
+    exact CoefficientsLE.refl _
+  · intro K q ι p
+    have hs : (D.bounds q).harmonics ⊆ (harmonicTable s).support := by
+      rw [harmonicTable_support]
+      exact links.harmonics q q.property
+    change CoefficientsLE ((finitePointData s (harmonicTable s) cls (D.pieces q)
+      (D.cert.period q) (D.bounds q) D.cert.weightFn ι p).coefficients) _
+    rw [links.azimuth, finiteModeCoefficients_eq s (harmonicTable s) cls (D.pieces q)
+      (D.cert.period q) (D.bounds q) D.cert.weightFn ι p hs
+      (links.classification q q.property ι) (links.eps q q.property) (links.mu q q.property)]
+    exact CoefficientsLE.refl _
 
 end
 end AlpogeBuckmaster.Translation.CoefficientEnclosure
