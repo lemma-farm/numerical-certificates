@@ -66,7 +66,7 @@ def decodeWeights (s : Layout width c e m) (w : Tensor (CVec width)) : WeightVal
 @[simp] theorem decodeWeights_mu_modes (s : Layout width c e m) (w : Tensor (CVec width)) (i : Fin m) :
     ((decodeWeights s w).mu i).modes = ↑(s.mu i).modes := rfl
 
-private theorem labelRepresentative_neg (i : Label) : labelRepresentative (-i) = labelRepresentative i := by
+theorem labelRepresentative_neg (i : Label) : labelRepresentative (-i) = labelRepresentative i := by
   obtain ⟨a,b⟩ := i
   change (if -a < 0 ∨ (-a = 0 ∧ -b < 0) then (-(-a),-(-b)) else (-a,-b)) =
     (if a < 0 ∨ (a = 0 ∧ b < 0) then (-a,-b) else (a,b))
