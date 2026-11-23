@@ -11,7 +11,8 @@ def compact_mesh (t x : Axis) (cut : Fin t.cells) (w : (compactTail t x cut).wit
     (mesh t x).witness :=
   ⟨w.val,fun xs h => ((Region.inter_mem _ _ _ _).mp (w.property xs h)).1⟩
 
-private theorem zeroBlock_zero (v : Tensor (Vec m)) (start : ℕ) (i : Fin n)
+/-- Every coefficient tested at all positive slacks vanishes. -/
+theorem zeroBlock_zero (v : Tensor (Vec m)) (start : ℕ) (i : Fin n)
     (h : ∀ ε : ℝ, 0 < ε → 0 < (zeroBlock start (.here : Slot [Vec m,R0] _) (.next .here)).eval
       (.cons v (.cons (fun _ => ε) .nil)) (vecCoord i)) :
     vectorEntry v (start+i.val) = 0 := by
