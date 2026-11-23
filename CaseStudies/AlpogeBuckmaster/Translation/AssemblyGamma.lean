@@ -104,7 +104,7 @@ theorem pairingConditions_of_checks (A : AssemblyEntry D R) (Q : Fin D.mesh.coun
     (support : Fin D.mesh.count → Finset Label)
     (S : ∀ K, (CellVars D R K → ℂ) → Prop)
     (mesh : IsCellMesh D.mesh) (cell : CellCalculusConditions D R)
-    (hp : P.Matches R)
+    (hp : P.AEMatches R) (bandExact : P.ExactBand R)
     (link : ∀ K, (fields K).Matches (B := A.blocks K) (D.mesh.box K) (D.mesh.band K))
     (range : ∀ K x, S K x → ∃ z : Fin (width K) → ℝ, x = columns K *ᵥ (fun i => (z i : ℂ)))
     (costSupport : ∀ K ι, ι ∉ support K → (A.blocks K).leakStrain ι = 0 ∧
@@ -120,10 +120,9 @@ theorem pairingConditions_of_checks (A : AssemblyEntry D R) (Q : Fin D.mesh.coun
     · obtain ⟨g,a,b,hn⟩ := hn
       exfalso
       apply hn
-      exact Filter.Eventually.of_forall fun p => by
-        change R.pairProfile K g ι p a b = 0
-        rw [← hp.profiles K ι hi g p a b]
-        simp [Profiles.decode, h g (a,b)]
+      filter_upwards [hp.profiles K ι hi g a b] with p hp
+      rw [← hp]
+      simp [Profiles.decode, h g (a,b)]
   refine ⟨mesh, cell, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro K x hx
     obtain ⟨z, hz⟩ := range K x hx
@@ -138,7 +137,7 @@ theorem pairingConditions_of_checks (A : AssemblyEntry D R) (Q : Fin D.mesh.coun
   · intro K ι hi x _ p hι
     rw [source_value A (fields := fields) P K ι hi (link K) (check.source K ι hi)]
     have h : ι ∈ P.labels := by simpa only [hp.labels] using hι
-    simp_rw [P.polyLinear_matches hp K ι h]
+    simp_rw [P.polyLinear_onBand bandExact K ι hi h]
   · intro K ι hi hι x _ p
     rw [source_value A (fields := fields) P K ι hi (link K) (check.source K ι hi)]
     have h : ι ∉ P.labels := by simpa only [hp.labels] using hι
@@ -189,12 +188,12 @@ theorem pairingConditions_of_decoded_checks
     (P : Profiles D degree) (pr : Projections R)
     (columns : ∀ K, Matrix (CellVars D R K) (Fin (width K)) ℂ)
     (S : ∀ K, (CellVars D R K → ℂ) → Prop)
-    (mesh : IsCellMesh D.mesh) (cell : CellCalculusConditions D R) (hp : P.Matches R)
+    (mesh : IsCellMesh D.mesh) (cell : CellCalculusConditions D R) (hp : P.AEMatches R) (bandExact : P.ExactBand R)
     (range : ∀ K x, S K x → ∃ z : Fin (width K) → ℝ, x = columns K *ᵥ (fun i => (z i : ℂ)))
     (check : Checks (AssemblyCellBlocks.decodeAssembly L w actuatorModel) (decodePairing L g) P pr
       (AssemblyCellBlocks.bandFields L w) columns (fun K => (L.cell K).modes)) :
     PairingConditions D R (AssemblyCellBlocks.decodeAssembly L w actuatorModel) (decodePairing L g) S := by
-  refine pairingConditions_of_checks _ _ P pr _ columns _ S mesh cell hp
+  refine pairingConditions_of_checks _ _ P pr _ columns _ S mesh cell hp bandExact
     (fun K => AssemblyCellBlocks.bandFields_matches L w actuatorModel K (D.mesh.band K)) range ?_ check
   intro K ι hι
   simp only [AssemblyCellBlocks.decodeAssembly, AssemblyCellBlocks.decodeBlocks,

@@ -22,7 +22,7 @@ theorem pairing_on_decoded_entries (L : Axes D R) (w : Tables L) (s : Seeds D R 
     (g : ∀ K, GammaTable (Fintype.card (L.cell K).modes) k)
     (P : Profiles D degree) (pr : Projections R)
     (e : ∀ K, RangeColumn T K ≃ Fin (width K))
-    (mesh : IsCellMesh D.mesh) (cell : CellCalculusConditions D R) (hp : P.Matches R)
+    (mesh : IsCellMesh D.mesh) (cell : CellCalculusConditions D R) (hp : P.AEMatches R) (bandExact : P.ExactBand R)
     (coupling : s.coupling.pairing = decodePairing L g)
     (check : Checks (decodeEntries L w s).assembly (decodePairing L g) P pr
       (bandFields L w) (rowColumns s.rows e) (fun K => (L.cell K).modes)) :
@@ -31,7 +31,7 @@ theorem pairing_on_decoded_entries (L : Axes D R) (w : Tables L) (s : Seeds D R 
   change PairingConditions D R (decodeAssembly L w s.actuatorModel) s.coupling.pairing (InRowRange s.rows)
   rw [coupling]
   refine pairingConditions_of_decoded_checks L w s.actuatorModel g P pr (rowColumns s.rows e)
-    (InRowRange s.rows) mesh cell hp ?_ check
+    (InRowRange s.rows) mesh cell hp bandExact ?_ check
   intro K x hx
   have h : finiteHeadUnit (R := R) K = headUnit D R K :=
     funext fun ι => finiteHeadUnit_eq K ι (cell.layouts_valid K)

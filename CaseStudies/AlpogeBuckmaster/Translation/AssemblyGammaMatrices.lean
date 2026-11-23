@@ -19,7 +19,7 @@ def Profiles.gammaOther (P : Profiles D degree) (K : Fin D.mesh.count) (ι : Lab
   let F (c : Grad) g := P.poly K ι g c
   vectorGram (D.mesh.box K) (X 0) F F
 
-theorem Profiles.gammaOther_value (P : Profiles D degree) (h : P.Matches R)
+theorem Profiles.gammaOther_value (P : Profiles D degree) (h : P.AEMatches R)
     (K : Fin D.mesh.count) (valid : IsCellBox (D.mesh.box K)) (ι : Label) (hi : ι ∈ P.labels)
     (w : Weight k → ℂ) :
     quadFormValue (P.gammaOther K ι) w =
@@ -27,7 +27,10 @@ theorem Profiles.gammaOther_value (P : Profiles D degree) (h : P.Matches R)
         ‖pairingProfile D R K w ι p a b‖ ^ 2 := by
   unfold Profiles.gammaOther
   rw [vectorNormGram_value _ valid _ _ _ (fun p => p.1) radial_at]
-  simp_rw [P.polyLinear_matches h K ι hi w, Fintype.sum_prod_type]
+  apply integral_congr_ae
+  filter_upwards [ae_all_iff.mpr (fun c : Grad => P.polyLinear_ae h K ι hi w c)] with p hp
+  simp_rw [show ∀ c : Grad, atPoint p (polyLinear (fun g => P.poly K ι g c) w) =
+    pairingProfile D R K w ι p c.1 c.2 from hp, Fintype.sum_prod_type]
 
 /-- Finite projected coefficients for the resolved product with rHat. Their
 normal equations are checked against all physical monomials of the kept degree. -/
@@ -50,7 +53,7 @@ def Profiles.gammaResolved (P : Profiles D degree) (pr : Projections R)
   let F (c : Grad) g := P.tail pr K ι g c
   vectorGram (D.mesh.box K) (lineWeight (D.mesh.box K)) F F
 
-theorem Profiles.gammaResolved_value (P : Profiles D degree) (pr : Projections R) (h : P.Matches R)
+theorem Profiles.gammaResolved_value (P : Profiles D degree) (pr : Projections R) (h : P.AEMatches R)
     (K : Fin D.mesh.count) (valid : IsCellBox (D.mesh.box K)) (ι : D.mesh.resolved K) (hi : ι.1 ∈ P.labels)
     (normal : P.NormalEquations pr K ι) (w : Weight k → ℂ) :
     quadFormValue (P.gammaResolved pr K ι) w =
@@ -73,8 +76,8 @@ theorem Profiles.gammaResolved_value (P : Profiles D degree) (pr : Projections R
     polyLinear_sub _ _ w
   have hH : (fun p => (CellScalars.rHat box p : ℂ) * pairingProfile D R K w ι.1 p c.1 c.2)
       =ᵐ[volume.restrict box.rect] fun p => atPoint p H := by
-    filter_upwards [radialHat_ae box] with p hp
-    rw [← P.polyLinear_matches h K ι.1 hi w p c, hp]
+    filter_upwards [radialHat_ae box, P.polyLinear_ae h K ι.1 hi w c] with p hp hP
+    rw [← hP, hp]
     simp only [H, polyLinear_at, map_mul, Finset.mul_sum]
     apply Finset.sum_congr rfl
     intro g _
@@ -105,7 +108,7 @@ def Profiles.keptMatrix (P : Profiles D degree) (K : Fin D.mesh.count) (Q : Pair
       (fun c => pullback (weightMap K) (fun g => P.poly K ι.1 g c))
     else 0) - ∑ ι ∈ Q.gammaModes, gammaCharge (R := R) K Q ι
 
-theorem Profiles.keptMatrix_value (P : Profiles D degree) (h : P.Matches R)
+theorem Profiles.keptMatrix_value (P : Profiles D degree) (h : P.AEMatches R)
     (K : Fin D.mesh.count) (valid : IsCellBox (D.mesh.box K)) (Q : PairingData k)
     (x : CellVars D R K → ℂ) :
     quadFormValue (P.keptMatrix K Q) x = pairingExact D R K Q x := by
@@ -117,8 +120,11 @@ theorem Profiles.keptMatrix_value (P : Profiles D degree) (h : P.Matches R)
     rw [← h.labels]
     split_ifs with hi
     · rw [vectorGram_value _ valid _ _ _ _ (fun p => p.1) radial_at]
-      simp_rw [lowGradPoly_value K ι, polyLinear_pullback, weightMap_value,
-        P.polyLinear_matches h K ι.1 hi, Fintype.sum_prod_type]
+      simp_rw [lowGradPoly_value K ι, polyLinear_pullback, weightMap_value]
+      apply integral_congr_ae
+      filter_upwards [ae_all_iff.mpr (fun c : Grad => P.polyLinear_ae h K ι.1 hi (pairWeightOf x) c)] with p hp
+      simp_rw [show ∀ c : Grad, atPoint p (polyLinear (fun g => P.poly K ι.1 g c) (pairWeightOf x)) =
+        pairingProfile D R K (pairWeightOf x) ι.1 p c.1 c.2 from hp, Fintype.sum_prod_type]
     · rw [quadFormValue, Matrix.zero_mulVec, dotProduct_zero, Complex.zero_re]
   · apply Finset.sum_congr rfl
     intro ι _

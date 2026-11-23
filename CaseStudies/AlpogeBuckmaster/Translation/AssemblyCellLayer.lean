@@ -1,4 +1,5 @@
 import Translation.AssemblyCellBlocks
+import Translation.AssemblyActuatorModelData
 import Translation.AssemblyRowConditions
 import Translation.AssemblyBlindness
 
@@ -13,12 +14,15 @@ variable {D : CellLayerData k C nE nM} {R : CellCalculusEntry D} {T : TreeEntry 
 
 /-- The companion decoders supply these entries on the same cell calculus and tree. -/
 structure Seeds (D : CellLayerData k C nE nM) (R : CellCalculusEntry D) (T : TreeEntry D R) where
-  actuatorModel : Fin D.mesh.count → ℕ → ℝ → Breakdown.Space → Breakdown.Space
+  actuatorClosed : ∀ l, (D.actuatorValues l).IsConjugateClosed D.mesh.box
   coupling : CouplingEntries D R
   offModes : OffModeCover D
   exterior : ExteriorCover C nE nM
   farField : FarFieldValueSets
   rows : RowEntry D R T
+
+def Seeds.actuatorModel (_s : Seeds D R T) : Fin D.mesh.count → ℕ → ℝ → Breakdown.Space → Breakdown.Space :=
+  AssemblyRows.cellActuatorModel D
 
 def decodeEntries (L : Axes D R) (w : Tables L) (s : Seeds D R T) : CellLayerEntries D R T where
   assembly := decodeAssembly L w s.actuatorModel
