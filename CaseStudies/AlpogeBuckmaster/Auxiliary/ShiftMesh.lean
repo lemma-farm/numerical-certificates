@@ -17,7 +17,8 @@ private theorem single (v : Coord [n] → ℝ) (j : Fin n) :
 
 theorem readAt_eval (w : Slot Γ (Vec n)) (j : ℕ) (env : Tuple Tensor Γ) (o : Coord []) :
     (readAt w j).eval env o = packedEntry (env.get w) 0 j := by
-  simpa only [packedEntry, Nat.zero_add, vectorEntry] using sum_delta_vector (env.get w) j
+  change (∑ u : Coord [n], select (u 0).val j * env.get w u) = _
+  simpa only [select, packedEntry, Nat.zero_add, vectorEntry] using sum_delta_vector (env.get w) j
 
 /-- The mesh region ignores parameter, time, point and displacement. Fixing
 their seeds to zero leaves every positive slack available for this region. -/

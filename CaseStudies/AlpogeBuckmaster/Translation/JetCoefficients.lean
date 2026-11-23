@@ -93,6 +93,48 @@ theorem vanishesAtStart_of_checks (t x : Axis) (w : Tensor (Data t x))
     rw [start_margin t x w _ q j hq, sub_self] at pass
     exact (lt_irrefl _ pass)
 
+/-- The second row of `startAndReality` tests the imaginary part of each
+decoded coefficient. -/
+private theorem reality_margin (t x : Axis) (w : Tensor (Data t x)) (ε : ℝ)
+    (i : Fin t.width) (j : Fin x.width) :
+    ((startAndReality t x).eval (.cons w (.cons (fun _ => ε) .nil))).get (.next .here)
+      (pairCoord i j) =
+    ε - |((coefficients t x (.here : Slot [Data t x] _)).eval (.cons w .nil) (pairCoord i j)).im| := by
+  let c := (coefficients t x (.here : Slot [Data t x] _)).eval (.cons w .nil)
+  let gate (a b : ℕ) : ℝ := ((if (a : ℤ) - b = 0 then 1 else 0 : ℤ) : ℝ)
+  have eq {n} (a b : Fin n) : gate a.val b.val = if a=b then 1 else 0 := by
+    by_cases h : a=b <;> simp [gate, sub_eq_zero, h, Fin.ext_iff.symm]
+  change (∑ u : Coord [t.width,x.width], ∑ _ : Coord [],
+    (ε-Real.sqrt ((c u).im^2))*gate i.val (u 0).val*gate j.val (u 1).val) = _
+  rw [sumMatrix]
+  change (∑ a : Fin t.width, ∑ b : Fin x.width, ∑ _ : Coord [],
+    (ε-Real.sqrt ((c (pairCoord a b)).im^2))*gate i.val a.val*gate j.val b.val) = _
+  simp [Coord, eq, mul_ite, Real.sqrt_sq_eq_abs, Finset.sum_ite_irrel, c]
+
+theorem hasRealCoef_of_checks (t x : Axis) (w : Tensor (Data t x))
+    (h : ∀ ε : ℝ, 0 < ε → ∀ u,
+      0 < ((startAndReality t x).eval (.cons w (.cons (fun _ => ε) .nil))).get (.next .here) u) :
+    (decode t x w).HasRealCoef := by
+  intro p q
+  cases hp : t.index p with
+  | none => rw [decode_unsupported w p q (Or.inl hp), map_zero]
+  | some m =>
+    cases hq : x.index q with
+    | none => rw [decode_unsupported w p q (Or.inr hq), map_zero]
+    | some n =>
+      let i : Fin t.width := ⟨m, index_lt t p hp⟩
+      let j : Fin x.width := ⟨n, index_lt x q hq⟩
+      let z := (decode t x w).coef p q
+      have hz : z.im = 0 := by
+        by_contra hn
+        have pass := h |z.im| (abs_pos.mpr hn) (pairCoord i j)
+        rw [reality_margin, ← decode_coef_eq_table w p q i j hp hq] at pass
+        exact lt_irrefl _ (show (0 : ℝ) < 0 by simpa [z] using pass)
+      apply Complex.ext
+      · rfl
+      · change -z.im = z.im
+        rw [hz, neg_zero]
+
 /-- The paper's polynomial on a specified cell evaluated at a real point.
 Each factor is an ordinary univariate polynomial at its physical coordinate. -/
 theorem decoded_piece_eval (t x : Axis) (w : Tensor (Data t x)) (i j : ℕ) (r z : ℝ) :

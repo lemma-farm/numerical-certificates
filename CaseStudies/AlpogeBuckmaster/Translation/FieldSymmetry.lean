@@ -56,6 +56,27 @@ private theorem axis_start (s : Layout) (d : ℕ) (l j : ℤ) (whole : Bool) (ht
   exact ⟨stream_start _ _ _ _ (fun ε he => block_pass _ _ _ _ (pass ε he).2.2.1),
     stream_start _ _ _ _ (fun ε he => block_pass _ _ _ _ (pass ε he).2.2.2)⟩
 
+private theorem stream_real (t x : JetSpline.Axis) (v : Tensor (JetSpline.Data t x))
+    (h : ∀ ε : ℝ, 0 < ε → (streamRules t x true).conclusion.Mem v (.cons (fun _ => ε) .nil)) :
+    (JetSpline.decode t x v).HasRealCoef := by
+  apply JetSpline.hasRealCoef_of_checks
+  intro ε he
+  have pass := h ε he
+  simp only [streamRules, ↓reduceIte, Region.inter_mem] at pass
+  have values := pass.2
+  unfold Region.Mem at values
+  exact values.2.1
+
+private theorem axis_real (s : Layout) (d : ℕ) (whole : Bool) (ht hx)
+    (w : (axisCertificate s d 0 0 whole ht hx).witness) :
+    (JetSpline.decode s.radialT s.radialX (block w.val (radial s) _)).HasRealCoef ∧
+    (JetSpline.decode s.polarT s.polarX (block w.val (polar s) _)).HasRealCoef := by
+  have pass (ε : ℝ) (he : 0 < ε) := w.property (.cons (fun _ => ε) .nil)
+    (by unfold Region.Mem; exact ⟨fun _ => he,trivial⟩)
+  simp only [axisCertificate, Region.inter_mem] at pass
+  exact ⟨stream_real _ _ _ (fun ε he => block_pass _ _ _ _ (pass ε he).2.2.1),
+    stream_real _ _ _ (fun ε he => block_pass _ _ _ _ (pass ε he).2.2.2)⟩
+
 private theorem conj_sym (s : Layout) (k : Key) (hm hr hp)
     (w : (nonaxisCertificate s k hm hr hp).witness) (fixed : 2*k.timeLabel=k.azimuth ∧ k.phaseIndex=0) :
     IsSymmetricAxis (JetSpline.decode s.radialT s.radialX (block w.val (radial s) _)).xAxis ∧
@@ -173,6 +194,34 @@ theorem givenJets_axisCoef_conj (c : Chart) (rs : List Member) (w : (certificate
     · change -_ = _
       rw [show ((Member.axis g high 0 0 ht hx).paperJets c
         (memberWitness c pre _ post w).val).axisCoef.im = 0 from im,neg_zero]
+
+/-- The three requirements of `IsGivenJetData.self_conj` for every fixed
+representative of the shared field witness. -/
+theorem givenJets_self_conj (c : Chart) (rs : List Member) (w : (certificate c rs).witness)
+    (k : FieldKey) (hk : k ∈ (givenJets c rs w.val).keys) (self : k.negKey = k) :
+    let J := (givenJets c rs w.val).data k
+    J.stream.HasRealCoef ∧ J.swirl.HasRealCoef ∧ starRingEnd ℂ J.axisCoef = J.axisCoef := by
+  have ha := givenJets_axisCoef_conj c rs w k hk self
+  suffices jets : ((givenJets c rs w.val).data k).stream.HasRealCoef ∧
+      ((givenJets c rs w.val).data k).swirl.HasRealCoef from ⟨jets.1, jets.2, ha⟩
+  simp only [givenJets_keys, List.mem_toFinset, List.mem_map] at hk
+  obtain ⟨r,member,rfl⟩ := hk
+  obtain ⟨pre,post,rfl⟩ := List.mem_iff_append.mp member
+  rw [givenJets_at]
+  cases r with
+  | nonaxis g k hm hr hp =>
+    have az := congrArg (fun q : FieldKey => q.label.1) self
+    change -k.azimuth = k.azimuth at az
+    exact (hm (by omega)).elim
+  | axis g high l j ht hx =>
+    have time := congrArg (fun q : FieldKey => q.label.2) self
+    have phase := congrArg FieldKey.phaseIndex self
+    change -l = l at time
+    change -j = j at phase
+    obtain rfl : l = 0 := by omega
+    obtain rfl : j = 0 := by omega
+    exact ProfileKey.axis_real (layout c g) c.originDegree c.wholeOrigin ht hx
+      (memberWitness c pre _ post w)
 
 end
 end AlpogeBuckmaster.Translation.ProfileField

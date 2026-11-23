@@ -23,6 +23,10 @@ instance (n : Nat) : OfNat (Expr V .real) n := ⟨.toReal (.integer n)⟩
 instance (n : Nat) : OfNat (Expr V .complex) n :=
   ⟨.toComplex (.toReal (.integer n))⟩
 
+/-- Unroll a finite sum of real scalar expressions at a statically known length. -/
+def Expr.sumRange (n : Nat) (f : Nat → Expr V .real) : Expr V .real :=
+  (List.range n).foldl (fun acc j => acc + f j) 0
+
 /-- Real magnitude of a scalar expression, expanded using the existing primitives. -/
 def Expr.magnitude {V : Kind → Type} : {k : Kind} → Expr V k → Expr V .real
   | .int, x => .sqrt (x.toReal ^ 2)

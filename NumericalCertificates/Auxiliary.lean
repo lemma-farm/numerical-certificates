@@ -1,4 +1,5 @@
 import Mathlib.Algebra.MvPolynomial.Eval
+import Mathlib.Algebra.Polynomial.Taylor
 import Mathlib.Algebra.Polynomial.AlgebraMap
 import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 import Mathlib.Analysis.Calculus.FDeriv.Basic
@@ -21,6 +22,15 @@ open Expr
     (|z|).eval env = ‖(z.eval env : ℂ)‖ := by
   change Real.sqrt ((z.eval env).re ^ 2 + (z.eval env).im ^ 2) = _
   simp only [Complex.norm_def, Complex.normSq_apply, sq]
+
+theorem Expr.eval_sumRange (env : ∀ {k}, V k → Scalar k) (n : ℕ) (f : ℕ → Expr V .real) :
+    (Expr.sumRange n f).eval env = ∑ j ∈ Finset.range n, (f j).eval env := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    simp only [Expr.sumRange, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
+    change (Expr.sumRange n f).eval env + (f n).eval env = _
+    rw [ih, Finset.sum_range_succ]
 
 abbrev matrix (m n : Nat) : TensorTy := ⟨.real, [m, n]⟩
 abbrev vector (k : Kind) (n : Nat) : TensorTy := ⟨k, [n]⟩
@@ -80,7 +90,7 @@ theorem sum_delta_matrix (v : Tensor (matrix m n)) (i : Fin m) (j : Fin n) :
       ((if (↑j.val : ℤ) - (u 1).val = 0 then 1 else 0 : ℤ) : ℝ)) = v (pairCoord i j) := by
   rw [sumMatrix]
   change (∑ a : Fin m, ∑ b : Fin n, weight a i * v (pairCoord a b) * weight j b) = _
-  simp [weight_eq, mul_ite, ite_mul, Finset.sum_ite_irrel]
+  simp [weight_eq, mul_ite, ite_mul]
 
 theorem matmul_apply (A : Tensor (matrix m k)) (B : Tensor (matrix k n))
     (u : Fin m) (v : Fin n) :
@@ -119,7 +129,7 @@ theorem sum_delta_vector (v : Tensor (vector .real n)) (k : ℕ) :
       vectorEntry v k := by
   by_cases hk : k < n
   · let j : Fin n := ⟨k,hk⟩
-    rw [sumVector, vectorEntry, dif_pos hk]
+    rw [sumVector, vectorEntry, dite_eq_left hk]
     change (∑ i : Fin n, weight i j * v (vecCoord i)) = v (vecCoord j)
     simp [weight_eq, ite_mul]
   · have miss (u : Coord [n]) : ((u 0).val : ℤ) - k ≠ 0 := by
@@ -130,7 +140,7 @@ theorem sum_delta_vector (v : Tensor (vector .real n)) (k : ℕ) :
 theorem sum_delta_vector_fin (v : Tensor (vector .real n)) (j : Fin n) :
     (∑ u : Coord [n], ((if (↑(u 0).val : ℤ) - j.val = 0 then 1 else 0 : ℤ) : ℝ) * v u) =
       v (vecCoord j) := by
-  simpa only [vectorEntry, dif_pos j.isLt] using sum_delta_vector v j.val
+  simpa only [vectorEntry, dite_eq_left j.isLt] using sum_delta_vector v j.val
 
 /-- Embedding a univariate basis polynomial along one coordinate and evaluating
 at a point gives its ordinary evaluation at that coordinate. -/
@@ -139,9 +149,25 @@ theorem eval_axis_polynomial {R σ : Type*} [CommSemiring R] (point : σ → R)
     MvPolynomial.eval point (Polynomial.aeval (MvPolynomial.X axis : MvPolynomial σ R) p) =
       p.eval (point axis) := by
   change MvPolynomial.aeval point (Polynomial.aeval (MvPolynomial.X axis : MvPolynomial σ R) p) = _
-  simpa only [MvPolynomial.aeval_X] using
+  simpa only [MvPolynomial.aeval_X, Polynomial.coe_aeval_eq_eval] using
     (Polynomial.aeval_algHom_apply (MvPolynomial.aeval point : MvPolynomial σ R →ₐ[R] R)
       (MvPolynomial.X axis) p).symm
+
+open Polynomial in
+/-- Coefficient of the increment in an affine power, including orders above its degree. -/
+theorem coeff_affine_pow {R : Type*} [CommSemiring R] (z s : R) (p k : ℕ) :
+    ((C z + C s * X)^p).coeff k = (p.choose k : R) * z^(p-k) * s^k := by
+  have h := comp_C_mul_X_coeff (p := (X + C z)^p) (r := s) (n := k)
+  rw [pow_comp, add_comp, X_comp, C_comp, coeff_X_add_C_pow] at h
+  simpa only [add_comm (C z), mul_comm (p.choose k : R)] using h
+
+open Polynomial in
+/-- Recover the ordinary derivative from the coefficient of the local expansion. -/
+theorem factorial_mul_taylor_coeff {R : Type*} [CommSemiring R] (P : Polynomial R)
+    (z : R) (k : ℕ) :
+    (k.factorial : R) * (taylor z P).coeff k = (derivative^[k] P).eval z := by
+  rw [taylor_coeff, ← factorial_smul_hasseDeriv]
+  simp [nsmul_eq_mul]
 
 private theorem intWeight_eq (x y : ℤ) : intWeight x y = if x = y then 1 else 0 := by
   by_cases h : x = y <;> simp [intWeight, h, sub_eq_zero]

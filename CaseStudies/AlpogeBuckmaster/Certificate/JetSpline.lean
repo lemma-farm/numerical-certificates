@@ -45,33 +45,30 @@ def mesh (t x : Axis) : Certificate (Data t x) [R0] where
     letTensor x1 : R0 := endpoint xk x.cells 1 ε;
     yieldTensors [tg, xg, t0, t1, x0, x1]⟩
 
-private def sumR (n : Nat) (f : Nat → Expr V .real) : Expr V .real :=
-  (List.range n).foldl (fun acc j => acc + f j) 0
-
 /-- Coefficient of h^k in (z+s*h)^p. -/
-private def affinePower (p k : Nat) (z s : Expr V .real) : Expr V .real :=
+def affinePower (p k : Nat) (z s : Expr V .real) : Expr V .real :=
   natR (p.choose k) * z^(p-k) * s^k
 
 /-- Physical derivative of one endpoint basis. u runs from 0 at this endpoint
 to 1 at the opposite endpoint, with signed physical width w. -/
-private def nodal (depth p deriv : Nat) (u w : Expr V .real) : Expr V .real :=
+def nodal (depth p deriv : Nat) (u w : Expr V .real) : Expr V .real :=
   natR deriv.factorial * w^p / natR p.factorial *
-    sumR (depth-p) (fun s => natR ((depth-1+s).choose s) *
-      sumR (deriv+1) (fun j => affinePower (p+s) j u (1/w) *
+    Expr.sumRange (depth-p) (fun s => natR ((depth-1+s).choose s) *
+      Expr.sumRange (deriv+1) (fun j => affinePower (p+s) j u (1/w) *
         affinePower depth (deriv-j) (1-u) (-1/w)))
 
-private def bubble (depth s deriv : Nat) (z lo hi : Expr V .real) : Expr V .real :=
-  natR deriv.factorial * sumR (deriv+1) (fun j =>
-    affinePower depth j (z-lo) 1 * sumR (deriv-j+1) (fun k =>
+def bubble (depth s deriv : Nat) (z lo hi : Expr V .real) : Expr V .real :=
+  natR deriv.factorial * Expr.sumRange (deriv+1) (fun j =>
+    affinePower depth j (z-lo) 1 * Expr.sumRange (deriv-j+1) (fun k =>
       affinePower depth k (hi-z) (-1) * affinePower s (deriv-j-k) (z-(hi+lo)/2) 1))
 
 private def basis (a : Axis) (deriv : Nat) (i h : Expr V .int)
     (lo hi u : Expr V .real) : Expr V .real :=
   let w := hi-lo
-  sumR a.depth (fun p =>
+  Expr.sumRange a.depth (fun p =>
     δ[h, i * .integer a.depth + .integer p] * nodal a.depth p deriv u w +
     δ[h, (i+1) * .integer a.depth + .integer p] * nodal a.depth p deriv (1-u) (-w)) +
-  sumR a.bubbles (fun s =>
+  Expr.sumRange a.bubbles (fun s =>
     δ[h, .integer a.nodes + i * .integer a.bubbles + .integer s] *
       bubble a.depth s deriv (lo + w*u) lo hi)
 
