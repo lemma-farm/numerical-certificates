@@ -81,6 +81,41 @@ private theorem installedNontriviality (s : Layout n) (w : (certificate s).witne
     rfl
   exact Nontriviality.nontrivial_of_checks t shift b checks d params field weight size
 
+/-- Assemble the scalar conditions with checked energy and secants and the
+three analytic inequalities already proved on the installed fields. -/
+theorem certificateClauses_of_analytic_checks (s : Layout n) (w : (certificate s).witness)
+    (D : CellLayerData s.rowShift.shift.chart.parameters C nE nM)
+    (X : Instance.InstanceData s.rowShift.shift.chart.parameters C nE nM) (N : CoerciveNumbers)
+    (B : ReductionEntries s.rowShift.shift.chart.parameters)
+    (modeClass : Bridge.IsModeClass D.cert.symmetries ProfileKey.azimuthOrder)
+    (nontrivial : Tensor Nontriviality.Bounds)
+    (secants : Nontriviality.Passes s.rowShift.shift nontrivial (shiftTable s w.val)) :
+    let E := installData s w.val D
+    let d := E.cert
+    ∀ {F : GivenShapeEntry s.rowShift.shift.chart.parameters}
+      {Z : AdjointShapeEntry s.rowShift.shift.chart.parameters} {H : ℝ} {pairDegree : ℕ},
+    ActuatorSupportFacts E F H → IsAdjointShapeEntry E Z →
+    ActuatorEnergy.Checks H d.actuatorBound d.actuator → ActuatorPairing.Checks pairDegree H d Z →
+    (∀ q ∈ d.params, periodLIntegral (fun σ y => ‖d.defect q σ y‖ ^ 2) ≤ ENNReal.ofReal (d.defectBound q ^ 2)) →
+    (∀ q ∈ d.params, d.rows (d.defect q) ≤ d.defectRowBound q) →
+    (∀ j ∈ d.adjointSet, ∀ q ∈ d.params, ∀ σ,
+      (∫⁻ y, ENNReal.ofReal (‖d.adjoint j q σ y‖ ^ 2)) ≤ ENNReal.ofReal (d.adjointL2 j ^ 2)) →
+    ParameterRemainder d → CertificateClauses d := by
+  intro E d F Z H pairDegree support adjoint energy pairings defectL2 defectRows adjointL2 tests
+  have scalars := installedScalars s w D X N B
+  have domain := installedDomainFrame s w D modeClass
+  have defectSizePass : ∀ q ∈ d.params, ∀ ε : ℝ, 0 < ε →
+      allPositive [[], [], [], []] ((CertificateScalars.defectSize _).eval (defectSizeArgs d q ε)) := by
+    intro q hq ε hε
+    have gap : d.targetGap q = 0 := installedTargetGap_eq_zero s w.val D q
+    simpa only [defectSizeArgs, gap] using tests.defectSize q hq ε hε
+  have parameterChecks := ActuatorPairing.parameterChecks_of_pairings pairings adjoint support
+    energy.radius_nonneg scalars.sizeBound_nonneg scalars.multiplierWeight_pos
+    defectSizePass tests.adjointSigns tests.stiffOffset
+  have nontriviality := installedNontriviality s w D nontrivial secants
+  exact of_clauses scalars domain (parameterClauses_of_checks parameterChecks)
+    ⟨ActuatorEnergy.actuator_norm support energy, defectL2, defectRows, adjointL2, nontriviality⟩
+
 /-- Assemble all scalar clauses on the installed data. Every field inequality
 other than the separately checked adjoint enclosure comes from the raw sample,
 pairing, or budget tests on this very data. -/
@@ -104,21 +139,10 @@ theorem certificateClauses_of_shared_checks (s : Layout n) (w : (certificate s).
     ParameterRemainder d → CertificateClauses d := by
   intro E d F Z H τ r far pairDegree rowDegree support adjoint rows energy pairings
     defectRows interior exterior hr adjointL2 tests
-  have scalars := installedScalars s w D X N B
-  have domain := installedDomainFrame s w D modeClass
-  have defectSizePass : ∀ q ∈ d.params, ∀ ε : ℝ, 0 < ε →
-      allPositive [[], [], [], []] ((CertificateScalars.defectSize _).eval (defectSizeArgs d q ε)) := by
-    intro q hq ε hε
-    have gap : d.targetGap q = 0 := installedTargetGap_eq_zero s w.val D q
-    simpa only [defectSizeArgs, gap] using tests.defectSize q hq ε hε
-  have parameterChecks := ActuatorPairing.parameterChecks_of_pairings pairings adjoint support
-    energy.radius_nonneg scalars.sizeBound_nonneg scalars.multiplierWeight_pos
-    defectSizePass tests.adjointSigns tests.stiffOffset
-  have nontriviality := installedNontriviality s w D nontrivial secants
-  exact of_clauses scalars domain (parameterClauses_of_checks parameterChecks)
-    ⟨ActuatorEnergy.actuator_norm support energy, DefectL2.defect_l2_of_checks interior exterior hr,
-      DefectRows.defect_rows_of_pairing_checks rows defectRows.cap defectRows.pairing defectRows.budget,
-      adjointL2, nontriviality⟩
+  exact certificateClauses_of_analytic_checks s w D X N B modeClass nontrivial secants
+    support adjoint energy pairings (DefectL2.defect_l2_of_checks interior exterior hr)
+    (DefectRows.defect_rows_of_pairing_checks rows defectRows.cap defectRows.pairing defectRows.budget)
+    adjointL2 tests
 
 end
 end AlpogeBuckmaster.Translation.CertificateScalars

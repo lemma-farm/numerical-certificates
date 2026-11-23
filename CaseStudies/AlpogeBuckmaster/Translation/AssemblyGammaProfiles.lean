@@ -47,6 +47,26 @@ structure Profiles.Matches (P : Profiles D degree) (R : CellCalculusEntry D) : P
   labels : P.labels = R.pairLabels
   profiles : ∀ K, ∀ ι ∈ P.labels, ∀ g p a b, P.decode K g ι p a b = R.pairProfile K g ι p a b
 
+/-- Moment comparisons ignore changes on the boundary of a cell. -/
+structure Profiles.AEMatches (P : Profiles D degree) (R : CellCalculusEntry D) : Prop where
+  labels : P.labels = R.pairLabels
+  profiles : ∀ K, ∀ ι ∈ P.labels, ∀ g a b,
+    (fun p => P.decode K g ι p a b) =ᵐ[volume.restrict (D.mesh.box K).rect]
+      fun p => R.pairProfile K g ι p a b
+
+/-- The band source condition retains its full pointwise requirement. -/
+def Profiles.ExactBand (P : Profiles D degree) (R : CellCalculusEntry D) : Prop :=
+  ∀ K, ∀ ι ∈ D.mesh.band K, ι ∈ P.labels → ∀ g p a b,
+    P.decode K g ι p a b = R.pairProfile K g ι p a b
+
+theorem Profiles.Matches.ae {P : Profiles D degree} {R : CellCalculusEntry D}
+    (h : P.Matches R) : P.AEMatches R :=
+  ⟨h.labels, fun K ι hi g a b => Filter.Eventually.of_forall fun p => h.profiles K ι hi g p a b⟩
+
+theorem Profiles.Matches.exactBand {P : Profiles D degree} {R : CellCalculusEntry D}
+    (h : P.Matches R) : P.ExactBand R :=
+  fun K ι _ hi => h.profiles K ι hi
+
 def Profiles.withProfiles (P : Profiles D degree) (R : CellCalculusEntry D) : CellCalculusEntry D :=
   { R with pairLabels := P.labels, pairProfile := P.decode }
 
@@ -64,6 +84,26 @@ theorem Profiles.polyLinear_matches (P : Profiles D degree) (h : P.Matches R)
   intro g _
   rw [show atPoint p (P.poly K ι g c) = R.pairProfile K g ι p c.1 c.2 from
     h.profiles K ι hi g p c.1 c.2]
+
+theorem Profiles.polyLinear_ae (P : Profiles D degree) (h : P.AEMatches R)
+    (K : Fin D.mesh.count) (ι : Label) (hi : ι ∈ P.labels) (w : Weight k → ℂ) (c : Grad) :
+    (fun p => atPoint p (polyLinear (fun g => P.poly K ι g c) w)) =ᵐ[volume.restrict (D.mesh.box K).rect]
+      fun p => pairingProfile D R K w ι p c.1 c.2 := by
+  filter_upwards [ae_all_iff.mpr (fun g => h.profiles K ι hi g c.1 c.2)] with p hp
+  simp only [polyLinear_at, pairingProfile]
+  apply Finset.sum_congr rfl
+  intro g _
+  exact congrArg (w g * ·) (hp g)
+
+theorem Profiles.polyLinear_onBand (P : Profiles D degree) (h : P.ExactBand R)
+    (K : Fin D.mesh.count) (ι : Label) (hb : ι ∈ D.mesh.band K) (hi : ι ∈ P.labels)
+    (w : Weight k → ℂ) (p : ℝ × ℝ) (c : Grad) :
+    atPoint p (polyLinear (fun g => P.poly K ι g c) w) =
+      pairingProfile D R K w ι p c.1 c.2 := by
+  simp only [polyLinear_at, pairingProfile]
+  apply Finset.sum_congr rfl
+  intro g _
+  exact congrArg (w g * ·) (h K ι hb hi g p c.1 c.2)
 
 end
 end AlpogeBuckmaster.Translation.AssemblyGamma
