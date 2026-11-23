@@ -76,7 +76,7 @@ theorem Layout.azimuthLow_le (s : Layout nE nM) (b : s.Bucket) (ι : Label)
       exact le_mul_of_one_le_left (Nat.cast_nonneg _) hr
     | true => exact abs_nonneg _
 
-private theorem inverseLabel_harmonic (mm : ℕ) (hmm : 0 < mm) (ι : Label) :
+theorem inverseLabel_harmonic (mm : ℕ) (hmm : 0 < mm) (ι : Label) :
     inverseLabel mm (labelHarmonic mm ι) = ι := by
   have hn : (mm : ℤ) ≠ 0 := by exact_mod_cast hmm.ne'
   apply Prod.ext
