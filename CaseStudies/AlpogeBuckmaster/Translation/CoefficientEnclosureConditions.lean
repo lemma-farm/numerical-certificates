@@ -117,12 +117,12 @@ structure CoverChecks (w : Tensor W) (D : CellLayerData k C nE nM)
   floor : ∀ i, Replay w (shapes := [[],[],[],[],[]]) floorTest
     (fun a : Parameter D × A.region i × Slack =>
       floorArgs (samples.floor i a.1 a.2.1) a.2.1 A.floor a.2.2)
-  resolved : ∀ K, Replay w (shapes := [[],[],[],[],[]]) resolvedTest
-    (fun a : Parameter D × ResolvedLabel D K × (D.mesh.box K).rect × Slack =>
-      resolvedArgs (A.resolvedLow K a.2.1) (samples.resolved K a.1 a.2.1 a.2.2.1) a.2.2.2)
-  resolvedFloor : ∀ K, Replay w (shapes := [[],[],[],[],[]]) floorTest
-    (fun a : ResolvedLabel D K × (D.mesh.box K).rect × Slack =>
-      floorArgs (A.resolvedLow K a.1) a.2.1 A.resolvedFloor a.2.2)
+  resolved : ∀ K (ι : ResolvedLabel D K), Replay w (shapes := [[],[],[],[],[]]) resolvedTest
+    (fun a : Parameter D × (D.mesh.box K).rect × Slack =>
+      resolvedArgs (A.resolvedLow K ι) (samples.resolved K a.1 ι a.2.1) a.2.2)
+  resolvedFloor : ∀ K (ι : ResolvedLabel D K), Replay w (shapes := [[],[],[],[],[]]) floorTest
+    (fun a : (D.mesh.box K).rect × Slack =>
+      floorArgs (A.resolvedLow K ι) a.1 A.resolvedFloor a.2)
 
 theorem CoverChecks.sound_lower {w : Tensor W} {D : CellLayerData k C nE nM}
     {s : Layout nE nM} {cls : s.Bucket → C} {A : CoverData D s} {samples : CoverSamples D s A}
@@ -158,13 +158,13 @@ theorem CoverChecks.sound_lower {w : Tensor W} {D : CellLayerData k C nE nM}
     rw [show (A.decode cls).resolvedLow K ι = A.resolvedLow K l from A.resolvedLowAt_eq K l]
     have checked : CoefficientsLE (A.resolvedLow K l) a :=
       (resolvedTest_iff (A.resolvedLow K l) a).1
-        (fun ε hε => (checks.resolved K).positive (⟨q,hq⟩,l,⟨p,hp⟩,⟨ε,hε⟩))
+        (fun ε hε => (checks.resolved K l).positive (⟨q,hq⟩,⟨p,hp⟩,⟨ε,hε⟩))
     exact checked.trans (resolvedLower K ⟨q,hq⟩ l ⟨p,hp⟩)
   resolved_floor := by
     intro K ι hι p hp
     let l : ResolvedLabel D K := ⟨ι,hι⟩
     have h := (floorTest_iff (A.resolvedLow K l) p A.resolvedFloor).1
-      (fun ε hε => (checks.resolvedFloor K).positive (l,⟨p,hp⟩,⟨ε,hε⟩))
+      (fun ε hε => (checks.resolvedFloor K l).positive (⟨p,hp⟩,⟨ε,hε⟩))
     have eq : (A.decode cls).resolvedLow K ι = A.resolvedLow K l := A.resolvedLowAt_eq K l
     rw [eq]
     exact h
