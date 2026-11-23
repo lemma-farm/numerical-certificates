@@ -53,7 +53,8 @@ private def slice (w : Slot Γ (Vec m)) (offset : Nat) : Step Γ (Vec n) :=
 private def entry (w : Slot Γ (Vec m)) (i : Nat) : Step Γ R0 :=
   ∑ᵀ over [w[h] as z] => δ[h, .integer i] * z
 
-private def prepare (s : Layout) : TensorMap [Data s,Vec s.parameters,R0,Vec 3] (Prepared s) :=
+/-- Shared physical chart, radius, and squared radius passed to both spline components. -/
+def prepare (s : Layout) : TensorMap [Data s,Vec s.parameters,R0,Vec 3] (Prepared s) :=
   tensorMap [w,q,σ,y] =>
     letTensor L : R0 := entry w 0;
     letTensor sq : R0 := ∑ᵀ over [y[i] as z] => z^2;
