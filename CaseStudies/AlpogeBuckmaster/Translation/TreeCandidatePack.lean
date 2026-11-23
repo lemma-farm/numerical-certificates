@@ -44,21 +44,53 @@ abbrev Data (s : Layout R) (c : Codes s) := CVec (width s c)
 private def read (m : TensorMap [P] [A]) (w : Tensor P) : Tensor A :=
   (m.eval (.cons w .nil)).get .here
 
+def embeddingMap (s : Layout R) (c : Codes s) : TensorMap [Data s c] [CMat s.embeddingRows s.width] :=
+  complexMatrix (fieldOffset 0 (sharedFields s) 0)
+
+def globalMap (s : Layout R) (c : Codes s) : TensorMap [Data s c] [Mat s.width s.width] :=
+  realMatrix (fieldOffset 0 (sharedFields s) 1)
+
+def nullMap (s : Layout R) (c : Codes s) : TensorMap [Data s c] [Forms s.nulls s.width] :=
+  realForms (fieldOffset 0 (sharedFields s) 2)
+
+def freeMapMap (s : Layout R) (c : Codes s) : TensorMap [Data s c] [Mat s.slaved s.free] :=
+  realMatrix (fieldOffset 0 (sharedFields s) 3)
+
+def parentMap (s : Layout R) (c : Codes s) : TensorMap [Data s c] [Flags s.nodes] :=
+  intVector c.parent
+
+def leafOwnerMap (s : Layout R) (c : Codes s) : TensorMap [Data s c] [Flags s.leaves] :=
+  intVector c.leafOwner
+
+def columnOwnerMap (s : Layout R) (c : Codes s) : TensorMap [Data s c] [Flags s.columns] :=
+  intVector c.columnOwner
+
+def pivotMap (s : Layout R) (c : Codes s) : TensorMap [Data s c] [PivotFlags s.nodes s.width] :=
+  intMatrix c.pivots
+
+def slackMap (s : Layout R) (c : Codes s) : TensorMap [Data s c] [Mat s.nodes s.width] :=
+  realMatrix (fieldOffset 0 (sharedFields s) 4)
+
+def columnsMap (s : Layout R) (c : Codes s) : TensorMap [Data s c] [Mat s.width s.columns] :=
+  realMatrix (fieldOffset 0 (sharedFields s) 5)
+
+def frontMap (s : Layout R) (c : Codes s) : TensorMap [Data s c] [Forms s.nodes s.width] :=
+  realForms (fieldOffset 0 (sharedFields s) 6)
+
 /-- The assembled tree and the row certificate read their common embedding,
 global form, pivot and front data from these fixed projections. -/
 def tables (s : Layout R) (c : Codes s) (w : Tensor (Data s c)) : Tables s :=
-  let atField := fieldOffset 0 (sharedFields s)
-  { embedding := read (complexMatrix (atField 0)) w
-    global := read (realMatrix (atField 1)) w
-    null := read (realForms (atField 2)) w
-    freeMap := read (realMatrix (atField 3)) w
-    parent := read (intVector c.parent) w
-    leafOwner := read (intVector c.leafOwner) w
-    columnOwner := read (intVector c.columnOwner) w
-    pivots := read (intMatrix c.pivots) w
-    slack := read (realMatrix (atField 4)) w
-    columns := read (realMatrix (atField 5)) w
-    front := read (realForms (atField 6)) w
+  { embedding := read (embeddingMap s c) w
+    global := read (globalMap s c) w
+    null := read (nullMap s c) w
+    freeMap := read (freeMapMap s c) w
+    parent := read (parentMap s c) w
+    leafOwner := read (leafOwnerMap s c) w
+    columnOwner := read (columnOwnerMap s c) w
+    pivots := read (pivotMap s c) w
+    slack := read (slackMap s c) w
+    columns := read (columnsMap s c) w
+    front := read (frontMap s c) w
     gauge := c.gauge
     ends := c.ends }
 
