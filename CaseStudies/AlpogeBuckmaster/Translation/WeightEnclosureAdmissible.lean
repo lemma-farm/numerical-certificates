@@ -84,6 +84,17 @@ private theorem base_mem (s : Layout width c e m) (b : BoundLayout width e m)
   unfold enclosureChecks
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr))
 
+/-- The gradient and convolution tests may use componentwise upper bounds. -/
+def SumMajorizes (rows : Tuple Tensor [Vec n,R0,R0]) (actual : Fin n → ℝ)
+    (bound ε : ℝ) : Prop :=
+  ∃ upper : Fin n → ℝ, rows = sumArguments upper bound ε ∧ ∀ i, actual i ≤ upper i
+
+/-- A first-derivative amplitude can be replayed directly or verified by
+a separate numerical bound, for example a checked finite-secant limit. -/
+def AmplitudeRead (rows : Tuple Tensor [CVec n,R0,R0]) (a : Fin n → ℂ)
+    (bound ε : ℝ) : Prop :=
+  rows = amplitudeArguments a bound ε ∨ Real.sqrt (cnormSq a) ≤ bound
+
 /-- Identify the samples once, at the parameter selected by the common seed.
 The certificate itself checks the inequalities between these samples. -/
 structure EnclosureReads (p : EnclosurePrograms P k e m) (w : Tensor P)
@@ -92,14 +103,14 @@ structure EnclosureReads (p : EnclosurePrograms P k e m) (w : Tensor P)
     (seed : Tensor (Vec k)) (ε σ : ℝ) (y d : Space) (ι : Label) : Prop where
   ampW : ∀ β ∈ h.harmonics, (p.ampW β).eval (.cons w (enclosureTests seed ε σ y d ι)) =
     amplitudeArguments (modeVel β W σ y) (h.ampW β y) ε
-  ampGradW : ∀ β ∈ h.harmonics, (p.ampGradW β).eval (.cons w (enclosureTests seed ε σ y d ι)) =
-    amplitudeArguments (flattenGrad (modeGrad β (gradField W) σ y)) (h.ampGradW β y) ε
-  ampVort : ∀ β ∈ h.harmonics, (p.ampVort β).eval (.cons w (enclosureTests seed ε σ y d ι)) =
-    amplitudeArguments (curlOfGrad (modeGrad β (gradField W) σ y)) (h.ampVort β y) ε
+  ampGradW : ∀ β ∈ h.harmonics, AmplitudeRead ((p.ampGradW β).eval (.cons w (enclosureTests seed ε σ y d ι)))
+    (flattenGrad (modeGrad β (gradField W) σ y)) (h.ampGradW β y) ε
+  ampVort : ∀ β ∈ h.harmonics, AmplitudeRead ((p.ampVort β).eval (.cons w (enclosureTests seed ε σ y d ι)))
+    (curlOfGrad (modeGrad β (gradField W) σ y)) (h.ampVort β y) ε
   ampGradVort : ∀ β ∈ h.harmonics, (p.ampGradVort β).eval (.cons w (enclosureTests seed ε σ y d ι)) =
     amplitudeArguments (flattenGrad (curlGradOfSecondDeriv (modeSecondDeriv β HW σ y))) (h.ampGradVort β y) ε
-  supVort : p.supVort.eval (.cons w (enclosureTests seed ε σ y d ι)) =
-    amplitudeArguments (complexSpace (curlVec (fderiv ℝ (W σ) y))) (h.supVort y) ε
+  supVort : AmplitudeRead (p.supVort.eval (.cons w (enclosureTests seed ε σ y d ι)))
+    (complexSpace (curlVec (fderiv ℝ (W σ) y))) (h.supVort y) ε
   supGradVort : p.supGradVort.eval (.cons w (enclosureTests seed ε σ y d ι)) =
     amplitudeArguments (complexSpace (CoerciveWeak.vortGradMap (HW σ y) d)) (h.supGradVort y*‖d‖) ε
   epsSpeed : ∀ β, (p.epsSpeed β).eval (.cons w (enclosureTests seed ε σ y d ι)) =
@@ -114,10 +125,10 @@ structure EnclosureReads (p : EnclosurePrograms P k e m) (w : Tensor P)
     ratioArguments (fun j => (weights.muP j).wt y) (fun j => (weights.muP j).frame) period N.ratio ε
   epsSum : p.epsSum.eval (.cons w (enclosureTests seed ε σ y d ι)) =
     sumArguments (fun j => (weights.epsP j).wt y) N.epsSup ε
-  epsGradSum : p.epsGradSum.eval (.cons w (enclosureTests seed ε σ y d ι)) =
-    sumArguments (fun j => PieceWeights.wtGrad (weights.epsP j).wt y) N.epsGradSup ε
-  conv : p.conv.eval (.cons w (enclosureTests seed ε σ y d ι)) =
-    sumArguments ![weights.convD (weights.classOf ι) y,weights.shareHat h ι y] 1 ε
+  epsGradSum : SumMajorizes (p.epsGradSum.eval (.cons w (enclosureTests seed ε σ y d ι)))
+    (fun j => PieceWeights.wtGrad (weights.epsP j).wt y) N.epsGradSup ε
+  conv : SumMajorizes (p.conv.eval (.cons w (enclosureTests seed ε σ y d ι)))
+    ![weights.convD (weights.classOf ι) y,weights.shareHat h ι y] 1 ε
 
 private theorem from_slack (a b : ℝ) (h : ∀ ε > 0, 0 < b-a+ε) : a ≤ b :=
   sub_nonneg.mp ((nonnegative_iff_positive_slack _).2 h)
@@ -178,12 +189,13 @@ theorem enclosure_admissible (s : Layout width c e m) (b : BoundLayout width e m
   have amplitude (n : ℕ) (f : TensorMap (P :: EnclosureTests k) [CVec n,R0,R0])
       (mem : amplitudeCheck n f ∈ enclosureChecks s b p) (a : Fin n → ℂ) (bound : ℝ)
       (σ : ℝ) (y direction : Space) (ι : Label)
-      (present : ∀ ε, f.eval (.cons w.val (enclosureTests seed ε σ y direction ι)) =
-        amplitudeArguments a bound ε) :
-      Real.sqrt (cnormSq a) ≤ bound := by
+      (present : ∀ ε, AmplitudeRead (f.eval (.cons w.val (enclosureTests seed ε σ y direction ι)))
+        a bound ε) : Real.sqrt (cnormSq a) ≤ bound := by
     apply from_slack
     intro ε he
-    exact (amplitudeCheck_mem _ _ _ _ _ _ _ (present ε)).1 (pass _ mem ε σ y direction ι he)
+    rcases present ε with reads | checked
+    · exact (amplitudeCheck_mem _ _ _ _ _ _ _ reads).1 (pass _ mem ε σ y direction ι he)
+    · linarith
   have speed (f : TensorMap (P :: EnclosureTests k) [Vec 3,Vec 3,R0,R0,R0])
       (mem : speedCheck f ∈ enclosureChecks s b p) (a bound σ : ℝ) (y : Space)
       (present : ∀ ε, f.eval (.cons w.val (enclosureTests seed ε σ y 0 0)) =
@@ -194,18 +206,21 @@ theorem enclosure_admissible (s : Layout width c e m) (b : BoundLayout width e m
     exact (speedCheck_mem _ _ _ _ _ _ _ _ (present ε)).1 (pass _ mem ε σ y 0 0 he)
   have sumBound (n : ℕ) (f : TensorMap (P :: EnclosureTests k) [Vec n,R0,R0])
       (mem : sumCheck n f ∈ enclosureChecks s b p) (a : Fin n → ℝ) (bound : ℝ) (y : Space) (ι : Label)
-      (present : ∀ ε, f.eval (.cons w.val (enclosureTests seed ε 0 y 0 ι)) =
-        sumArguments a bound ε) : (∑ j, a j) ≤ bound := by
+      (present : ∀ ε, SumMajorizes (f.eval (.cons w.val (enclosureTests seed ε 0 y 0 ι))) a bound ε) :
+      (∑ j, a j) ≤ bound := by
     apply from_slack
     intro ε he
-    exact (sumCheck_mem _ _ _ _ _ _ _ (present ε)).1 (pass _ mem ε 0 y 0 ι he)
+    obtain ⟨upper,reads,le⟩ := present ε
+    have checked := (sumCheck_mem _ _ _ _ _ _ _ reads).1 (pass _ mem ε 0 y 0 ι he)
+    have sums : (∑ i, a i) ≤ ∑ i, upper i := Finset.sum_le_sum (fun i _ => le i)
+    linarith
   have ratioPass (ε : ℝ) (he : 0 < ε) (y : Space) :=
     (ratioChecks_mem (fun i => (s.mu i).modeList) _ _ _ _ _ _ _ _ he (samples ε 0 y 0 0).muRatio).1
       (pass _ (base_mem s b p _ (by simp [baseChecks])) ε 0 y 0 0 he)
   refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩
   · intro β hb σ y
     exact amplitude 3 (p.ampW β) (harmonic_mem s b p β (hlabels β hb) _ (by simp [harmonicChecks]))
-      _ _ σ y 0 0 (fun ε => (samples ε σ y 0 0).ampW β hb)
+      _ _ σ y 0 0 (fun ε => Or.inl ((samples ε σ y 0 0).ampW β hb))
   · intro β hb σ y
     simpa only [cnormSq_flattenGrad] using amplitude 9 (p.ampGradW β)
       (harmonic_mem s b p β (hlabels β hb) _ (by simp [harmonicChecks]))
@@ -216,7 +231,7 @@ theorem enclosure_admissible (s : Layout width c e m) (b : BoundLayout width e m
   · intro β hb σ y
     simpa only [cnormSq_flattenGrad] using amplitude 9 (p.ampGradVort β)
       (harmonic_mem s b p β (hlabels β hb) _ (by simp [harmonicChecks]))
-      _ _ σ y 0 0 (fun ε => (samples ε σ y 0 0).ampGradVort β hb)
+      _ _ σ y 0 0 (fun ε => Or.inl ((samples ε σ y 0 0).ampGradVort β hb))
   · intro σ φ y
     have axis : IsAxisymmetric h.supVort := chartBound_axisymmetric _ _
     change ‖curlVec (fderiv ℝ (W σ) (axialRot φ y))‖ ≤ h.supVort y
@@ -230,7 +245,7 @@ theorem enclosure_admissible (s : Layout width c e m) (b : BoundLayout width e m
     let A := CoerciveWeak.vortGradMap (HW σ x)
     have point (v : Space) : ‖A v‖ ≤ h.supGradVort x*‖v‖ := by
       simpa only [norm_complexSpace] using amplitude 3 p.supGradVort
-        (base_mem s b p _ (by simp [baseChecks])) _ _ σ x v 0 (fun ε => (samples ε σ x v 0).supGradVort)
+        (base_mem s b p _ (by simp [baseChecks])) _ _ σ x v 0 (fun ε => Or.inl ((samples ε σ x v 0).supGradVort))
     have bv : 0 ≤ h.supGradVort x := by
       have hx : ‖unitVector 0‖ = 1 := by simp [unitVector]
       simpa only [hx,mul_one] using (norm_nonneg (A (unitVector 0))).trans (point (unitVector 0))
@@ -256,7 +271,7 @@ theorem enclosure_admissible (s : Layout width c e m) (b : BoundLayout width e m
   · exact (nonnegative_iff_positive_slack _).2 (fun ε he => (ratioPass ε he 0).1)
   · intro y
     exact sumBound e p.epsSum (base_mem s b p _ (by simp [baseChecks]))
-      _ _ y 0 (fun ε => (samples ε 0 y 0 0).epsSum)
+      _ _ y 0 (fun ε => ⟨_,(samples ε 0 y 0 0).epsSum,fun _ => le_rfl⟩)
   · intro y
     exact sumBound e p.epsGradSum (base_mem s b p _ (by simp [baseChecks]))
       _ _ y 0 (fun ε => (samples ε 0 y 0 0).epsGradSum)

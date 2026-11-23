@@ -8,6 +8,7 @@ open NumericalCertificates RealNode
 open ProfileKey (C0 C3 Layout Key Prepared AxisData)
 open private jetInputs radialSize polarSize entry slice baseInputs axisOffset from Certificate.ProfileKey
 open private constant addValues from Certificate.ReducedJet
+open private liftRefs inputRefs from NumericalCertificates.DSL
 
 abbrev SlopeInputs (s : Layout) := TensorMap (Prepared s) [R0,R0,R0]
 
@@ -86,6 +87,10 @@ private def prepareAxis (s : Layout) (degree : ℕ) :
     tensorMap [w,_q,_σ,_y] => yieldTensors [w]
   keep.pairMaps ((baseInputs s degree).pipeMaps (ProfileKey.prepare s))
 
+private def axisBaseInput (s : Layout) (degree : ℕ) :
+    TensorMap (AxisPrepared s degree) (Prepared s) :=
+  .ret (liftRefs (AxisData s degree) (inputRefs (Prepared s)))
+
 private def axisOperands (s : Layout) (degree : ℕ) (whole : Bool) (slope : SlopeInputs s)
     (a : Source) (dt dx : ℕ) : TensorMap (AxisPrepared s degree) [C0] :=
   match a, dt, dx with
@@ -99,10 +104,7 @@ private def axisOperands (s : Layout) (degree : ℕ) (whole : Bool) (slope : Slo
       letTensor b : R0 := entry w (axisOffset s+1);
       letTensor z : C0 := ∑ᵀ over [a,b] => Expr.pair a b;
       yieldTensors [z]
-  | a, dt, dx =>
-    let project : TensorMap (AxisPrepared s degree) (Prepared s) :=
-      tensorMap [_w,base,t,x,y,r,sq,q,σ] => yieldTensors [base,t,x,y,r,sq,q,σ]
-    project.pipeMaps (chartOperand s slope a dt dx)
+  | a, dt, dx => (axisBaseInput s degree).pipeMaps (chartOperand s slope a dt dx)
 
 /-- Axisymmetric chart derivatives use both spline jets and the same packed
 origin coefficients and axis amplitude as the pointwise field. -/
