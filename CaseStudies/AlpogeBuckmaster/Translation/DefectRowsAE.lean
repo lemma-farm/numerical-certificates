@@ -15,6 +15,13 @@ private theorem periodPairing_congr_ae (F G M : ℝ → Space → Space)
   filter_upwards [same σ hσ] with y hy
   rw [hy]
 
+/-- Spatial almost-everywhere agreement preserves the normalized row measurement. -/
+theorem rows_congr_ae (d : ExtendedCertificateData k) (F G : ℝ → Space → Space)
+    (same : ∀ σ ∈ Set.Icc (0 : ℝ) 1, F σ =ᵐ[volume] G σ) :
+    d.rows F = d.rows G := by
+  unfold ExtendedCertificateData.rows rowNorm
+  simp_rw [periodPairing_congr_ae F G _ same]
+
 /-- The row pairing checks may use a finite derivative evaluator that
 agrees with the defect outside a spatial null set on each time slice. -/
 theorem defect_rows_of_evaluated_pairings {D : CellLayerData k C nE nM} {τ : ℝ}
@@ -28,10 +35,7 @@ theorem defect_rows_of_evaluated_pairings {D : CellLayerData k C nE nM} {τ : �
       ((rowBudget D.cert.rowCount).eval (budgetArgs D.cert.rowWeight (cap q) (D.cert.defectRowBound q) ε))) :
     ∀ q ∈ D.cert.params, D.cert.rows (D.cert.defect q) ≤ D.cert.defectRowBound q := by
   intro q hq
-  have norm : D.cert.rows (D.cert.defect q) = D.cert.rows (defect q) := by
-    unfold ExtendedCertificateData.rows rowNorm
-    simp_rw [periodPairing_congr_ae (D.cert.defect q) (defect q) _ (same q hq)]
-  rw [norm]
+  rw [rows_congr_ae D.cert (D.cert.defect q) (defect q) (same q hq)]
   exact rows_le_of_pairing_checks rows (defect q) (cap q) (pairs q hq) (budget q hq)
 
 end
