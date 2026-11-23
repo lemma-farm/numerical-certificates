@@ -1,10 +1,21 @@
 import Translation.CompactField
+import Translation.AdjointCandidate
+import Translation.AdjointEnclosure
 import Translation.AdjointShape
 import Translation.ActuatorSupport
 import Translation.DecodedProfileEval
+import Translation.FrozenEnclosureCandidate
+import Translation.InstanceDataReduction
+import Translation.InstantiationCandidate
+import Translation.LinkedInstantiation
+import Translation.LinkedPotentials
 import Translation.OrbitEvaluationField
 import Translation.PartialCandidate
+import Translation.PotentialEntries
 import Translation.ProfileInstantiation
+import Translation.ReductionAdjoint
+import Translation.ReductionCandidate
+import Translation.ReferenceInstantiation
 import Translation.ShapeCandidate
 import Translation.StepShape
 import Breakdown.CertCell.ShapeJetValid
@@ -214,3 +225,237 @@ theorem isAdjointShapeEntry_checked (s : Layout k) (w : (certificate s).witness)
 #print axioms isAdjointShapeEntry_checked
 
 end AlpogeBuckmaster.Translation.AdjointShape
+
+namespace AlpogeBuckmaster.Translation.AdjointCandidate
+
+open NumericalCertificates Breakdown Breakdown.CertCell Breakdown.CertCell.GivenShape
+open Breakdown.CellReduction.Instantiation Breakdown.CellLayerSystem ProfileField
+
+theorem adjointCandidate_checked (s : Layout n) (w : (certificate s).witness) (reps : Finset (ℤ × ℤ))
+    (D : CellLayerData s.base.rowShift.shift.chart.parameters C nE nM) (count : D.mesh.count = n)
+    (F : GivenShapeEntry s.base.rowShift.shift.chart.parameters) (N : CoerciveNumbers) :
+    let d := decodedData s w.val reps D count F
+    let b := ShapeCandidate.baseData s.base (baseData s w.val)
+    let v := RowActuators.shiftTable s.base b
+    let p := ShiftEnclosure.decodeProfile s.base.rowShift.shift v
+    let ν := ShiftEnclosure.withCoercivityNumbers s.base.rowShift.shift v N
+    let cap := RowInstance.weightCap s.base.rowShift (RowActuators.rowData s.base b)
+    CellConstants.Holds d cap ∧ d.azimuthOrder = 19 ∧ Instance.IsRowInstance d cap ∧
+    ActuatorSupportFacts d (ActuatorSupport.shapeEntry (RowActuators.supportLayout s.base) b F)
+      (ActuatorSupport.supportRadius (RowActuators.supportLayout s.base) b) ∧
+    ShapeValuesFacts d ∧ IsProfileShapeEntry d p ∧ IsAdjointShapeEntry d (decodeAdjoint s w.val) ∧
+    ShiftNumbersBounded d p (ShiftEnclosure.decodeShift s.base.rowShift.shift v) ∧
+    Real.sqrt ((1 + ν.epsSup + ν.epsGradSup / Real.sqrt d.cert.weight)^2 / d.coercivity +
+      ν.ratio / (d.pieces 0).cμ) / Real.sqrt d.coercivity ≤ d.cert.coerciveL2 ∧
+    Real.sqrt (d.pinWeight / d.coercivity) ≤ d.cert.coercivePin :=
+  adjointCandidate_of_witness givenJets_model_valid agreesWithPaper_of_witness s w reps D count F N
+
+/-- info: 'AlpogeBuckmaster.Translation.AdjointCandidate.adjointCandidate_checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms adjointCandidate_checked
+
+end AlpogeBuckmaster.Translation.AdjointCandidate
+
+namespace AlpogeBuckmaster.Translation.InstantiationCandidate
+
+open NumericalCertificates Breakdown.CertCell Breakdown.CertCell.GivenShape
+open Breakdown.CellLayerSystem ProfileField
+
+theorem instantiationCandidate_checked (s : Layout n) (w : (certificate s).witness) (reps : Finset (ℤ × ℤ))
+    (D : CellLayerData s.base.base.rowShift.shift.chart.parameters C nE nM) (count : D.mesh.count = n)
+    (F : GivenShapeEntry s.base.base.rowShift.shift.chart.parameters) (N : CoerciveNumbers) :
+    Facts s w.val (decodedData s w.val reps D count F) F N (decodePressure s w.val) :=
+  instantiationCandidate_of_witness givenJets_model_valid agreesWithPaper_of_witness s w reps D count F N
+
+/-- info: 'AlpogeBuckmaster.Translation.InstantiationCandidate.instantiationCandidate_checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms instantiationCandidate_checked
+
+end AlpogeBuckmaster.Translation.InstantiationCandidate
+
+namespace AlpogeBuckmaster.Translation.LinkedInstantiation
+
+open NumericalCertificates Breakdown Breakdown.CertCell Breakdown.CertCell.GivenShape
+open Breakdown.CellLayerSystem Breakdown.CellReduction.Instantiation ProfileField
+open InstantiationCandidate (Layout)
+
+theorem linkedInstantiation_checked (s : Layout n) (w : (certificate s).witness) (reps : Finset (ℤ × ℤ))
+    (D : CellLayerData (parameters s) C nE nM) (count : D.mesh.count = n)
+    (F : GivenShapeEntry (parameters s)) (N : CoerciveNumbers) (O : OffsetExpansionEntry (parameters s))
+    (r : Fin (parameters s) → AdjointDefect.AdjointDefectEntry (parameters s)) :
+    Facts s w.val (decodedData s w.val reps D count F O) F N
+      (InstantiationCandidate.decodePressure s (baseData s w.val)) (decodeOffset s w.val O) (decodeDefects s w.val O r) :=
+  linkedInstantiation_of_witness givenJets_model_valid agreesWithPaper_of_witness s w reps D count F N O r
+
+/-- info: 'AlpogeBuckmaster.Translation.LinkedInstantiation.linkedInstantiation_checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms linkedInstantiation_checked
+
+end AlpogeBuckmaster.Translation.LinkedInstantiation
+
+namespace AlpogeBuckmaster.Translation.PotentialEntry
+
+open NumericalCertificates ProfileField Breakdown.CertCell
+open Breakdown.AdjointDefect Breakdown.PotentialShape Breakdown.CellLayerSystem
+
+theorem potentialEntriesBounded_checked (s : Layout P n k) (w : (certificate s).witness)
+    (D : CellLayerData k C nE nM) (mesh : D.mesh = decodedMesh s w.val)
+    (active : D.cert.adjointSet ⊆ s.active) (r : Fin k → AdjointDefectEntry k) :
+    PotentialEntriesBounded (withPinData s w.val D mesh) (decode s w.val D.azimuthOrder)
+      (withPotentials (decode s w.val D.azimuthOrder) r) :=
+  potentialEntriesBounded_of_witness givenJets_model_valid s w D mesh active r
+
+/-- info: 'AlpogeBuckmaster.Translation.PotentialEntry.potentialEntriesBounded_checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms potentialEntriesBounded_checked
+
+end AlpogeBuckmaster.Translation.PotentialEntry
+
+namespace AlpogeBuckmaster.Translation.AdjointEnclosure
+
+open NumericalCertificates Breakdown Breakdown.CertCell Breakdown.CertCell.GivenShape
+open Breakdown.CellReduction.Instantiation CertReduction MeasureTheory ProfileField
+
+theorem adjointEnclosure_checked (s : Layout n) (w : (certificate s).witness) (reps : Finset (ℤ × ℤ))
+    (D : CellLayerData (count s) C nE nM) (countEq : D.mesh.count = n) (F : GivenShapeEntry (count s)) :
+    let d := decodedData s w.val reps D countEq F
+    IsAdjointShapeEntry d (AdjointCandidate.decodeAdjoint s.base (baseData s w.val)) ∧
+    AdjointQuadraticBounded d.cert (quadraticNumbers s w.val) ∧
+    (∀ j ∈ d.cert.adjointSet, ∀ q ∈ d.cert.params, ∀ σ,
+      (∫⁻ y, ENNReal.ofReal (‖d.cert.adjoint j q σ y‖ ^ 2)) ≤ ENNReal.ofReal (d.cert.adjointL2 j ^ 2)) ∧
+    (∀ j ∈ d.cert.adjointSet, 0 ≤ d.cert.adjointL2 j) := by
+  intro d
+  exact ⟨isAdjointShapeEntry_of_witness givenJets_model_valid s w reps D countEq F,
+    adjointQuadraticBounded_of_witness agreesWithPaper_of_witness s w reps D countEq F,
+    adjoint_l2 agreesWithPaper_of_witness s w reps D countEq F⟩
+
+/-- info: 'AlpogeBuckmaster.Translation.AdjointEnclosure.adjointEnclosure_checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms adjointEnclosure_checked
+
+end AlpogeBuckmaster.Translation.AdjointEnclosure
+
+namespace AlpogeBuckmaster.Translation.ReferenceInstantiation
+
+open NumericalCertificates Breakdown Breakdown.CertCell Breakdown.CertCell.GivenShape
+open Breakdown.CellLayerSystem ProfileField
+open InstantiationCandidate (Layout)
+
+theorem referenceInstantiation_checked (s : Layout n) (w : (certificate s).witness) (reps : Finset (ℤ × ℤ))
+    (D : CellLayerData s.base.base.rowShift.shift.chart.parameters C nE nM) (count : D.mesh.count = n)
+    (X : Instance.InstanceData s.base.base.rowShift.shift.chart.parameters C nE nM) (N : CoerciveNumbers) :
+    let d := decodedData s w.val reps D count
+    let x := instanceData s w.val X
+    (∃ F S Hs, IsScaledJetEntry d x F S ∧ ActuatorSupportFacts d F Hs) ∧
+    InstantiationCandidate.Facts s (baseData s w.val) d (shape s w.val) N
+      (InstantiationCandidate.decodePressure s (baseData s w.val)) :=
+  referenceInstantiation_of_witness givenJets_model_valid agreesWithPaper_of_witness s w reps D count X N
+
+/-- info: 'AlpogeBuckmaster.Translation.ReferenceInstantiation.referenceInstantiation_checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms referenceInstantiation_checked
+
+end AlpogeBuckmaster.Translation.ReferenceInstantiation
+
+namespace AlpogeBuckmaster.Translation.ReductionCandidate
+
+open NumericalCertificates Breakdown.CertCell Breakdown.CellLayerSystem ProfileField
+open InstantiationCandidate (Layout)
+
+theorem exists_partialChecks_checked
+    (s : Layout n) (reps : Finset (ℤ × ℤ)) (D : CellLayerData (parameters s) C nE nM)
+    (count : D.mesh.count = n) (X : Instance.InstanceData (parameters s) C nE nM)
+    (N : CoerciveNumbers) (B : ReductionEntries (parameters s)) (valid : (certificate s).Valid) :
+    ∃ (d : CellLayerData (parameters s) C nE nM) (x : Instance.InstanceData (parameters s) C nE nM)
+      (ν : CoerciveNumbers) (b : ReductionEntries (parameters s)), PartialChecks d x ν b :=
+  exists_partialChecks_of_valid givenJets_model_valid agreesWithPaper_of_witness s reps D count X N B valid
+
+/-- info: 'AlpogeBuckmaster.Translation.ReductionCandidate.exists_partialChecks_checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms exists_partialChecks_checked
+
+end AlpogeBuckmaster.Translation.ReductionCandidate
+
+namespace AlpogeBuckmaster.Translation.LinkedPotentials
+
+open NumericalCertificates Breakdown.CertCell Breakdown.CellLayerSystem ProfileField
+
+theorem checks_checked (s : Layout n) (w : (certificate s).witness) (reps : Finset (ℤ × ℤ))
+    (D : CellLayerData (parameters s) C nE nM) (count : D.mesh.count = n)
+    (X : Instance.InstanceData (parameters s) C nE nM) (N : CoerciveNumbers) (B : ReductionEntries (parameters s)) :
+    Checks (decodedData s w.val reps D count B)
+      (ReferenceInstantiation.instanceData s.base (ReductionCandidate.reference s.base (baseData s w.val)) X)
+      (ReductionCandidate.numbers s.base (baseData s w.val) N) (reduction s w.val B) :=
+  checks_of_witness givenJets_model_valid agreesWithPaper_of_witness s w reps D count X N B
+
+/-- info: 'AlpogeBuckmaster.Translation.LinkedPotentials.checks_checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms checks_checked
+
+end AlpogeBuckmaster.Translation.LinkedPotentials
+
+namespace AlpogeBuckmaster.Translation.FrozenEnclosureCandidate
+
+open NumericalCertificates Breakdown.CertCell Breakdown.CellLayerSystem ProfileField
+
+theorem checks_checked (s : LinkedPotentials.Layout n) (w : (certificate s).witness) (reps : Finset (ℤ × ℤ))
+    (D : CellLayerData (parameters s) C nE nM) (count : D.mesh.count = n)
+    (X : Instance.InstanceData (parameters s) C nE nM) (N : CoerciveNumbers) (B : ReductionEntries (parameters s)) :
+    Checks (decodedData s w.val reps D count B) (instanceData s w.val X) (numbers s w.val N) (reduction s w.val B) :=
+  checks_of_witness givenJets_model_valid agreesWithPaper_of_witness s w reps D count X N B
+
+/-- info: 'AlpogeBuckmaster.Translation.FrozenEnclosureCandidate.checks_checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms checks_checked
+
+end AlpogeBuckmaster.Translation.FrozenEnclosureCandidate
+
+namespace AlpogeBuckmaster.Translation.ReductionAdjoint
+
+open NumericalCertificates Breakdown.CertCell Breakdown.CellLayerSystem ProfileField
+
+theorem exists_checks_checked
+    (s : Layout n) (reps : Finset (ℤ × ℤ)) (D : CellLayerData (parameters s) C nE nM)
+    (count : D.mesh.count = n) (X : Instance.InstanceData (parameters s) C nE nM)
+    (N : CoerciveNumbers) (B : ReductionEntries (parameters s)) (valid : (certificate s).Valid) :
+    ∃ (d : CellLayerData (parameters s) C nE nM) (x : Instance.InstanceData (parameters s) C nE nM)
+      (ν : CoerciveNumbers) (b : ReductionEntries (parameters s)), Checks d x ν b :=
+  exists_checks_of_valid givenJets_model_valid agreesWithPaper_of_witness s reps D count X N B valid
+
+/-- info: 'AlpogeBuckmaster.Translation.ReductionAdjoint.exists_checks_checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms exists_checks_checked
+
+end AlpogeBuckmaster.Translation.ReductionAdjoint
+
+namespace AlpogeBuckmaster.Translation.InstanceData.Reduction
+
+open NumericalCertificates Breakdown.CertCell Breakdown.CellLayerSystem ProfileField
+
+attribute [local irreducible] certificate decodedData instanceData ReductionAdjoint.numbers ReductionAdjoint.reduction
+
+theorem exists_instance_checked
+    (s : Layout n width c nE nM) (reps : Finset (ℤ × ℤ))
+    (D : CellLayerData (parameters s) (Fin c) nE nM) (count : D.mesh.count = n)
+    (N : CoerciveNumbers) (B : ReductionEntries (parameters s)) (valid : (certificate s).Valid) :
+    ∃ (w : (certificate s).witness)
+      (d : CellLayerData (parameters s) (Fin c) nE nM)
+      (X : Instance.InstanceData (parameters s) (Fin c) nE nM)
+      (ν : CoerciveNumbers) (b : ReductionEntries (parameters s)),
+      d = decodedData s w.val reps D count B ∧ X = instanceData s w.val ∧
+      ν = ReductionAdjoint.numbers s.base (root s w.val) N ∧
+      b = ReductionAdjoint.reduction s.base (root s w.val) B ∧
+      ReductionAdjoint.Checks d X ν b ∧ Instance.IsInstanceEntry d X ∧
+      Bridge.IsModeClass d.cert.symmetries d.azimuthOrder := by
+  obtain ⟨data, pass⟩ := valid
+  let w : (certificate s).witness := ⟨data, pass⟩
+  have checks := instance_of_witness givenJets_model_valid agreesWithPaper_of_witness s w reps D count N B
+  exact ⟨w, decodedData s w.val reps D count B, instanceData s w.val,
+    ReductionAdjoint.numbers s.base (root s w.val) N, ReductionAdjoint.reduction s.base (root s w.val) B,
+    rfl, rfl, rfl, rfl, checks⟩
+
+/-- info: 'AlpogeBuckmaster.Translation.InstanceData.Reduction.exists_instance_checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms exists_instance_checked
+
+end AlpogeBuckmaster.Translation.InstanceData.Reduction

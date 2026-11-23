@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 CASE = Path(__file__).resolve().parents[1]
 REVISION = "ad53419de079eb8f95f60313473374624a348546"
 UPSTREAM = "https://codeload.github.com/tristanbuckmaster/navier-stokes/tar.gz/"
+TARGETS = ("Translation.OrbitEvaluationField", "Translation.InstanceDataReduction", "Translation.StepShape")
 PROOFS = (
     "CertCell.ShapeJetValid",
     "CertCell.ShapeClosureData",
@@ -63,7 +64,16 @@ def check_extraction(archive):
     print(f"Verified all {len(checked)} extracted modules against the pinned source.", flush=True)
 
 
-def build_proofs(archive, root, env):
+def selected_proofs(source, dependency, header_end, footer_start, *ranges):
+    header = IMPORT.sub("", source[:source.index("\n" + header_end)]).lstrip()
+    bodies = []
+    for first, following in ranges:
+        start = source.index("\n" + first)
+        bodies.append(source[start:source.index("\n" + following, start)])
+    return f"import {dependency}\n\n" + header + "".join(bodies) + source[source.index("\n" + footer_start):]
+
+
+def build_proofs(archive, root, env, proofs=PROOFS, select_source=None):
     paper = (CASE / "PaperDefinitions.lean").read_text(encoding="utf-8")
     flattened = set(re.findall(r"^/- (Breakdown\.\S+) -/$", paper, re.MULTILINE))
     built = set()
@@ -73,9 +83,28 @@ def build_proofs(archive, root, env):
             return
         relative = Path(*module.split(".")).with_suffix(".lean")
         source = archive.extractfile(f"navier-stokes-{REVISION}/lean/{relative.as_posix()}").read().decode()
+        if select_source is not None:
+            source = select_source(module, source)
         if module == "Breakdown.CertCell.InstanceStatements":
             # The old namespace alias no longer supports dot notation in mathlib v4.36.
             source = source.replace("Measure.QuasiMeasurePreserving", "QuasiMeasurePreserving")
+        # The Fourier branch uses frame smoothness and planar phase regularity.
+        # Keep the original declarations that supply those two facts.
+        if module == "Breakdown.FracCell.GivenProfilePowerFieldJumpsPieces":
+            source = selected_proofs(source, "PaperDefinitions", "def modeTerm ", "end ProfilePowerJumpsPieces",
+                                     ("private lemma coord_div_norm_contDiffOn ", "theorem SymbolW.comp "))
+        elif module == "Breakdown.FracCell.GivenAuxActuatorOpen":
+            source = selected_proofs(source, "PaperDefinitions", "def modeFieldOf ", "end GivenFields",
+                                     ("private theorem exp_arg_int ", "private theorem field_contDiffAt_gen "),
+                                     ("theorem planePhase_contDiff ", "private theorem field_contDiffAt_gen' "))
+        elif module == "Breakdown.FracCell.GivenAuxPinSmoothLocal":
+            source = selected_proofs(source, "Breakdown.FracCell.GivenAuxActuatorOpen", "section Tame",
+                                     "end GivenFields", ("private def planeMap ", "private theorem tame_contDiff "))
+        elif module == "Breakdown.CertCell.ShapeTypeTwoOff":
+            # Use the operator norm lemma directly for the curried bilinear map.
+            for bound in ("hua", "(bu b hb)"):
+                source = source.replace(f"mul_le_mul_of_nonneg_left {bound} (norm_nonneg _)",
+                                        f"mul_le_mul_of_nonneg_left {bound} (ContinuousLinearMap.opNorm_nonneg B)")
         # Lean v4.36 reserves this identifier.
         source = re.sub(r"(?<!«)\bgiven\b(?!»)", "«given»", source)
 
@@ -94,26 +123,31 @@ def build_proofs(archive, root, env):
                        cwd=CASE, env=env, check=True)
         built.add(module)
 
-    for target in PROOFS:
+    for target in proofs:
         build(f"Breakdown.{target}")
 
 
-def main():
+def replay(targets, check, proofs=PROOFS, prerequisites=(), select_source=None):
     env = os.environ.copy()
     env.setdefault("LEAN_NUM_THREADS", "2")
-    subprocess.run(
-        ["lake", "build", "Translation.OrbitEvaluationField", "Translation.ShapeCandidate", "Translation.AdjointShape",
-         "Translation.StepShape"],
-        cwd=CASE, env=env, check=True,
-    )
+    subprocess.run(["lake", "build", *targets], cwd=CASE, env=env, check=True)
     lean_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=CASE, text=True).strip()
     print(f"Checking the upstream Lean proofs at {REVISION}.", flush=True)
     source = subprocess.check_output(["curl", "-fsSL", UPSTREAM + REVISION])
     with TemporaryDirectory(prefix="upstream-field-") as tmp, tarfile.open(fileobj=io.BytesIO(source)) as archive:
         env["LEAN_PATH"] = os.pathsep.join((tmp, lean_path))
         check_extraction(archive)
-        build_proofs(archive, Path(tmp), env)
-        subprocess.run(["lean", str(CASE / "scripts/UpstreamFieldCheck.lean")], cwd=CASE, env=env, check=True)
+        build_proofs(archive, Path(tmp), env, proofs, select_source=select_source)
+        for module in prerequisites:
+            source = CASE / "scripts" / f"{module}.lean"
+            output = Path(tmp) / f"{module}.olean"
+            subprocess.run(["lean", "--root", str(source.parent), "-o", str(output), str(source)],
+                           cwd=CASE, env=env, check=True)
+        subprocess.run(["lean", str(CASE / "scripts" / check)], cwd=CASE, env=env, check=True)
+
+
+def main():
+    replay(TARGETS, "UpstreamFieldCheck.lean")
     print("Upstream field and candidate checks passed.")
 
 
