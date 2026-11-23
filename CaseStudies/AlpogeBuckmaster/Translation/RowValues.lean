@@ -8,22 +8,8 @@ open NumericalCertificates Breakdown.CertCell ComplexNode
 noncomputable section
 open scoped ComplexOrder
 
-abbrev BlockId (s : Layout n) := Fin s.blocks.length
-
-def block (s : Layout n) (i : BlockId s) := s.blocks.get i
-
-/-- A real row for every test, and its imaginary row exactly when the label
-is nonzero. The row index carries its block, so counts can vary by label. -/
-abbrev RowIndex (s : Layout n) :=
-  (i : BlockId s) × (Fin (block s i).tests × Fin (if (block s i).label = 0 then 1 else 2))
-
-private def row (s : Layout n) := (Fintype.equivFin (RowIndex s)).symm
-
 def findBlock (s : Layout n) (cell : Fin n) (k : CellMesh.Key) : Option (BlockId s) :=
   (List.finRange s.blocks.length).find? (fun i => decide ((block s i).represents cell k))
-
-def blockOffset (s : Layout n) (i : BlockId s) : ℕ :=
-  (4*n+1) + ((s.blocks.take i.val).map Block.width).sum
 
 def rowWeight (s : Layout n) (w : Tensor (Data s)) (i : BlockId s) : ℝ :=
   readScalar s w (blockOffset s i)
@@ -216,7 +202,7 @@ theorem row_index_clauses (s : Layout n) (w : (certificate s).witness) :
   · intro a h
     let t := (row s) a
     have hz := neg_fixed (block s t.1).label h.symm
-    have bound : t.2.2.val < 1 := lt_of_lt_of_le t.2.2.isLt (by simp [hz])
+    have bound : t.2.2.val < 1 := lt_of_lt_of_le t.2.2.isLt (by simp [Block.parts, hz])
     change (t.2.2.val == 0) = true
     exact beq_iff_eq.mpr (by omega)
 
