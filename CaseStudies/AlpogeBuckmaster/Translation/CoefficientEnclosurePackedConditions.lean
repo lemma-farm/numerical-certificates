@@ -19,12 +19,13 @@ def CoverSamples.packed (W : WeightEnclosure.Layout width c e m) (B : BoundLayou
   floor i q p := pointModeCoefficients (packedLowPointCoefficients W B w D ef mf q (A.bounds cls i) p)
   resolved _ q ι p := packedDerivativeCoefficients W B w D ef mf q ι p
 
-theorem CoverChecks.packed_sound (W : WeightEnclosure.Layout width c e m) (B : BoundLayout width e m)
+/-- The cover checks may read the entire parent tensor while the weight decoder reads its projected block. -/
+theorem CoverChecks.packed_sound {parent : Tensor P} (W : WeightEnclosure.Layout width c e m) (B : BoundLayout width e m)
     (w : Tensor (CVec width)) (D : CellLayerData k (Fin c) e m)
     (ef : (Fin k → ℝ) → Fin e → ℝ) (mf : (Fin k → ℝ) → Fin m → ℝ)
     (s : Layout e m) (cls : s.Bucket → Fin c)
     (A : CoverData (withWeightBounds W B w D ef mf) s)
-    (checks : CoverChecks w (withWeightBounds W B w D ef mf) s cls A (CoverSamples.packed W B w D ef mf s cls A))
+    (checks : CoverChecks parent (withWeightBounds W B w D ef mf) s cls A (CoverSamples.packed W B w D ef mf s cls A))
     (links : LabelLinks (withWeightBounds W B w D ef mf) s cls)
     (valid : IsWeightValues (decodeWeights W w))
     (smoothD : ∀ i, ContDiff ℝ 2 (((decodeWeights W w).strainWeight i).eval (decodeWeights W w).chart))
