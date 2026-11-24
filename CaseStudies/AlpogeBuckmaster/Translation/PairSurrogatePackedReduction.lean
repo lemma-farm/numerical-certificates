@@ -76,18 +76,6 @@ private theorem projected_actuator_eq (r : ReductionLayout n width c e m)
     shapeInfoField (ProfileField.shapeParams chart members q') (ProfileField.givenJets chart members q').model
   rw [show q' = q from same]
 
-theorem reduction_actuator_model_eq (r : ReductionLayout n width c e m)
-    (a : InstanceData.Reduction.Native.Sources r P) (w : Tensor P)
-    (D : CellLayerData (InstanceData.Reduction.parameters r) C e m)
-    (F : GivenShapeEntry (InstanceData.Reduction.parameters r)) (i : Fin (InstanceData.Reduction.parameters r)) :
-    OffsetEnclosure.actuatorModel r.base.base.base
-      (ReductionAdjoint.reductionData r.base (InstanceData.Reduction.root r (a.data w))) i =
-      (ActuatorSupport.withActuators (reductionActuators r a) w D F).cert.actuator i := by
-  have eq := OffsetEnclosure.actuatorModel_eq r.base.base.base
-    (ReductionAdjoint.reductionData r.base (InstanceData.Reduction.root r (a.data w))) D F
-  rw [actuatorTable_eq] at eq
-  exact (congrFun eq i).trans (projected_actuator_eq r a w D F i)
-
 set_option maxHeartbeats 700000 in
 theorem reduction_actuator_eq (r : ReductionLayout n width c e m)
     (a : InstanceData.Reduction.Native.Sources r P) (w : Tensor P)

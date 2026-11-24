@@ -4,17 +4,11 @@ import Translation.PairSurrogatePacked
 namespace AlpogeBuckmaster.Translation.InstanceData.Reduction.Native
 
 open NumericalCertificates Breakdown.CertCell Breakdown.CellLayerSystem
-open CellCalculus PairSurrogate.Native
+open CellCalculus CellCalculusRecord PairSurrogate.Native
 noncomputable section
 
 variable (s : Reduction.Layout n width c e m) (a : Sources s P)
   (v : InputLayout s a) (w : Tensor P)
-
-/-- The polynomial cell record on the same charged layer as the closed-pin tuple. -/
-def InputLayout.unclosed : CellCalculusEntry (v.inputs s a w).D :=
-  let B := entries s a v.shells v.offset w
-  let D := replayData s a w v.reps B
-  (a.cells.forReduction s a.reduction).decode w D (cellMesh s a w v.reps B)
 
 private abbrev PairInputs (k : ℕ) (C : Type) (e m : ℕ) :=
   (Σ D : CellLayerData k C e m, CellCalculusEntry D) × Instance.InstanceData k C e m × ℝ
@@ -53,23 +47,30 @@ theorem InputLayout.pair_budget_of_record
   change pairBudget (⟨I.D, I.R⟩, I.X, I.N.globalError)
   exact Eq.mp (congrArg pairBudget (pairInputs_eq s a v w).symm) h
 
-/-- The cost bound on the replayed cell record transfers to the input tuple. -/
-theorem InputLayout.kappa_nonneg_of_record
-    (h :
-      let B := entries s a v.shells v.offset w
-      let D := replayData s a w v.reps B
-      let l := a.cells.forReduction s a.reduction
-      let same := cellMesh s a w v.reps B
-      let Q := l.withCharges w D same
-      let R : CellCalculusEntry Q := l.decodeWithPins w D same
-      ∀ K : Fin Q.mesh.count, 0 ≤ R.kappaCost K) :
+attribute [local irreducible] FiniteLayout.forReduction FiniteLayout.decodeWithPins FiniteLayout.pairSlack
+
+private theorem kappa_of_slack {shift : RowShift.Layout n} {l : FiniteLayout P shift k} (w : Tensor P)
+    (d : CellLayerData k C e m) (same : l.toLayout.mesh w = d.mesh) (pass : (l.pairSlack w).Checks)
+    (K : Fin (l.withCharges w d same).mesh.count) : 0 ≤ (l.decodeWithPins w d same).kappaCost K := by
+  let i := localIndex (l := l) w d same K
+  have equal : (l.decodeWithPins w d same).kappaCost K = (l.pairSlack w).kappaAt i :=
+    (slack_at (l := l) w d same K).2.2
+  exact le_of_le_of_eq ((l.pairSlack w).kappaAt_nonneg pass i) equal.symm
+
+/-- The checked slack table bounds the cost of every cell in the input tuple. -/
+theorem InputLayout.kappa_nonneg_of_slack
+    (pass : ((a.cells.forReduction s a.reduction).pairSlack w).Checks) :
     let I := v.inputs s a w
     ∀ K : Fin I.D.mesh.count, 0 ≤ I.R.kappaCost K := by
   intro I
   let nonnegative (x : PairInputs (parameters s) (Fin c) e m) : Prop :=
     ∀ K : Fin x.1.1.mesh.count, 0 ≤ x.1.2.kappaCost K
   change nonnegative (⟨I.D, I.R⟩, I.X, I.N.globalError)
-  exact Eq.mp (congrArg nonnegative (pairInputs_eq s a v w).symm) h
+  refine Eq.mp (congrArg nonnegative (pairInputs_eq s a v w).symm) ?_
+  let B := entries s a v.shells v.offset w
+  let D := replayData s a w v.reps B
+  let l := a.cells.forReduction s a.reduction
+  exact kappa_of_slack (l := l) w D (cellMesh s a w v.reps B) pass
 
 end
 end AlpogeBuckmaster.Translation.InstanceData.Reduction.Native
