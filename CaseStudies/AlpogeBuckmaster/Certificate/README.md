@@ -1,6 +1,6 @@
 # Numerical obligations
 
-These modules define the finite layouts, tensor programs and numerical conditions. The [Appendix B certificate](../Translation/CellReductionAppendixB.lean) assembles the tests on one tensor. The [translation inventory](../Translation/README.md) records which paper conditions follow from a passing tensor.
+These modules define the finite layouts, tensor programs and numerical conditions. The [Appendix B certificate](../Translation/CellReductionAppendixB.lean) assembles the tests on one tensor. The [joint theorem](../scripts/UpstreamAppendixBCheck.lean) derives all fifteen paper conditions from a passing tensor.
 
 | Numerical component | DSL definitions |
 | --- | --- |
@@ -14,4 +14,4 @@ These modules define the finite layouts, tensor programs and numerical condition
 | Compact actuator fields and shared physical radius | [Compact field](CompactField.lean), [radius check](FieldRadius.lean), [actuator family with mesh cover](ActuatorSupport.lean) |
 | Frozen strain, adjoint size and defect budgets | [Adjoint fields and rates of decay](AdjointShape.lean), [adjoint budgets](Adjoint.lean) |
 
-[Raw obligations](../Claims.lean) · [Correspondence with the paper and outstanding work](../Translation/README.md)
+[Raw obligations](../Claims.lean) · [Correspondence with the paper](../Translation/README.md)
