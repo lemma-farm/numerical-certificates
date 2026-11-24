@@ -49,11 +49,9 @@ private def exteriorRows : SharedRows (ComplexNode.CVec a.exteriorWidth) := [
 
 private def coverAndCharges :=
   CellReduction.join (CellReduction.identityView P) a.exteriorData
-    (CellReduction.join (CellReduction.identityView P) (CellReduction.identityView P)
-      ((v.coverChecks s a).coverCertificate v.reps) (chargedRows s a v).certificate)
-    (exteriorRows s a v).certificate
+    (chargedRows s a v).certificate (exteriorRows s a v).certificate
 
-/-- All cover, far-field, charge and reduction rows use the parent tensor
+/-- The charged cover, far-field and reduction rows use the parent tensor
 of the exact dependent tuple. -/
 def withNativeCoverChecks (f : FarFieldView s a) :=
   CellReduction.join (CellReduction.identityView P) (CellReduction.identityView P)
@@ -68,18 +66,8 @@ variable {f : FarFieldView s a} (w : (withNativeCoverChecks s a v f).witness)
 private def coverAndChargesWitness : (coverAndCharges s a v).witness :=
   CellReduction.lastWitness _ _ _ _ w
 
-private def coverWitness :
-    (CellReduction.join (CellReduction.identityView P) (CellReduction.identityView P)
-      ((v.coverChecks s a).coverCertificate v.reps) (chargedRows s a v).certificate).witness :=
-  CellReduction.firstWitness _ _ _ _ (coverAndChargesWitness s a v w)
-
-/-- The label, length, resolved and piece checks refer to the same tables as
-the native charged-cover entries. -/
-def nativeCoverWitness : ((v.coverChecks s a).coverCertificate v.reps).witness :=
-  CellReduction.firstWitness _ _ _ _ (coverWitness s a v w)
-
 private def chargedWitness : (chargedRows s a v).certificate.witness :=
-  CellReduction.lastWitness _ _ _ _ (coverWitness s a v w)
+  CellReduction.firstWitness _ _ _ _ (coverAndChargesWitness s a v w)
 
 include w in
 theorem namedCharges_of_coverWitness :

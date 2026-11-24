@@ -19,8 +19,11 @@ theorem InputLayout.companionConditions_of_replays
     (s : Reduction.Layout n width c e m) (a : Sources s P) (v : InputLayout s a)
     (f : FarFieldView s a) (k : SecantLayout) (H : CoverReplay c e m)
     (w : (withNativeCoverChecks s a v f).witness)
-    (enclosure : IncludedAt (a.data w.val) (withSecantCertificate s (sharedPrograms s) v.reps k).premise
-      (withSecantCertificate s (sharedPrograms s) v.reps k).conclusion)
+    (parentPasses :
+      (let E := withSecantCertificate s (sharedPrograms s) v.reps k;
+        IncludedAt (a.data w.val) E.premise E.conclusion) ∧
+      (let B := (v.coverChecks s a).coverCertificate v.reps;
+        IncludedAt w.val B.premise B.conclusion))
     (mesh : IsCellMesh (v.inputs s a w.val).D.mesh)
     (potential : AssemblyPotential.EntryReplay (v.inputs s a w.val).Y)
     (pairing : let I := v.inputs s a w.val
@@ -31,7 +34,7 @@ theorem InputLayout.companionConditions_of_replays
   let far := beforeNativeCoverChecks s a v f w
   let charges := beforeFarFieldChecks s a f far
   have regular := v.entryRegularity_of_chargePass s a w.val (chargePass_of_chargeWitness s a charges) mesh
-  have covers := v.covers_of_witness s a f k H w enclosure mesh
+  have covers := v.covers_of_witness s a f k H w parentPasses mesh
   exact {
     charges := regular.1
     leaves := regular.2

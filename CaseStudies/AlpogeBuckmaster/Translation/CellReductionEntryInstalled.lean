@@ -51,5 +51,19 @@ theorem entryEnclosurePass (w : z.certificate.witness) :
     IncludedAt (z.source.data w.val) c.premise c.conclusion :=
   z.offsetPass_val w ▸ entryOffsetEnclosurePass z (z.offsetPass w)
 
+private theorem entryCoverPass_of_installed (w : z.installed.witness) :
+    let c := z.cover.coverCertificate z.input.reps
+    IncludedAt w.val c.premise c.conclusion :=
+  let base := installedOffsetPivots (s := s) (extra := extra) record z.rows z.basis z.pivotBasis z.inverse
+    z.input.reps z.secants z.source z.input.shells z.input.offset
+  (lastWitness (identityView (Data s extra)) (identityView (Data s extra))
+    base (z.cover.coverCertificate z.input.reps) w).property
+
+/-- The installed parent already checks the cover's labels, length, and piece tables. -/
+theorem entryInstalledCoverPass (w : z.certificate.witness) :
+    let c := z.cover.coverCertificate z.input.reps
+    IncludedAt w.val c.premise c.conclusion :=
+  z.installedPass_val w ▸ entryCoverPass_of_installed z (z.installedPass w)
+
 end
 end AlpogeBuckmaster.Translation.CellReduction.CellLayout

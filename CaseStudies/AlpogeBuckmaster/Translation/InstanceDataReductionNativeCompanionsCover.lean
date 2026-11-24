@@ -57,18 +57,21 @@ set_option maxRecDepth 4000 in
 covers installed by the native input layout. -/
 theorem InputLayout.covers_of_witness (H : CoverReplay c e m)
     (w : (withNativeCoverChecks s a v f).witness)
-    (enclosure : IncludedAt (a.data w.val) (withSecantCertificate s (sharedPrograms s) v.reps k).premise
-      (withSecantCertificate s (sharedPrograms s) v.reps k).conclusion)
+    (parentPasses :
+      (let E := withSecantCertificate s (sharedPrograms s) v.reps k;
+        IncludedAt (a.data w.val) E.premise E.conclusion) ∧
+      (let B := (v.coverChecks s a).coverCertificate v.reps;
+        IncludedAt w.val B.premise B.conclusion))
     (parentMesh : IsCellMesh (v.inputs s a w.val).D.mesh) :
     CoverConditionsGiven (v.inputs s a w.val) := by
   let x := w.val
   let F := beforeNativeCoverChecks s a v f w
   let G := beforeFarFieldChecks s a f F
   let p := sharedPrograms s
-  let E : (withSecantCertificate s p v.reps k).witness := ⟨a.data x, enclosure⟩
+  let E : (withSecantCertificate s p v.reps k).witness := ⟨a.data x, parentPasses.1⟩
   let u := enclosureWitnessOfSecants s p v.reps k E
   let L := v.coverChecks s a
-  let bw := nativeCoverWitness s a v w
+  let bw : (L.coverCertificate v.reps).witness := ⟨x, parentPasses.2⟩
   let cls := coverClasses s a v
   let B := entries s a v.shells v.offset x
   let N := ReductionNumbers.decode s.base (root s (a.data x)) v.globalError x
