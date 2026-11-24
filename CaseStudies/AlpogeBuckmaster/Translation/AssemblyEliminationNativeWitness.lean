@@ -32,7 +32,7 @@ theorem CellPlan.eliminationChecks_of_nativeWitness {shift : RowShift.Layout n}
     (matchTree : raw.Matches tree)
     (tables : ∀ K, CellEnergyTables (l.withCharges value D same) K)
     (linkRange : ∀ K, let idx : Fin n := K.cast (congrArg CellMesh.count same).symm
-      let e := l.paperRow value D same K
+      let e := (p.axes l value D same).var K
       ∀ i u, TreeCandidate.Program.read (range idx) value (pairCoord i u) =
         rowRangeMatrixWithHead s.rows K
           (finiteHeadUnit (D := l.withCharges value D same) (R := l.decodeWithPins value D same) K)
@@ -40,8 +40,8 @@ theorem CellPlan.eliminationChecks_of_nativeWitness {shift : RowShift.Layout n}
     (linkEnergy : ∀ K, let idx : Fin n := K.cast (congrArg CellMesh.count same).symm
       let e := l.paperRow value D same K
       let R := l.decodeWithPins value D same
-      matrixOfTensor (TreeCandidate.Program.read (energy idx) value) =
-        (EnergyLeaf.finiteEnergyLeafForm R K (tables K).basis ((tables K).mode R)).submatrix e.symm e.symm) :
+      ∀ i j : Fin (l.rowCount idx), CellCalculusRecord.project (energy idx) value (pairCoord i j) =
+        EnergyLeaf.finiteEnergyLeafForm R K (tables K).basis ((tables K).mode R) (e.symm i) (e.symm j)) :
     EliminationChecks (p.axes l value D same) (v.blockTables l value D same) s columns tree raw tables := by
   let F := p.formViews l v order cols range energy
   let w : (p.nativeEliminationCertificate v shift.mesh order F).witness := ⟨value, passing⟩
@@ -61,8 +61,12 @@ theorem CellPlan.eliminationChecks_of_nativeWitness {shift : RowShift.Layout n}
   have turn : ∀ ι ∈ D.mesh.band K, labelAzimuth D.azimuthOrder ι ≠ 0 ∧ labelAzimuth D.azimuthOrder ι ^ 2 ≠ 1 :=
     fun ι mem => ((facts K).2.2.2 ι mem).1
   have band : (shift.mesh.cells idx).band = D.mesh.band K := mesh_band_cast same K
+  have energyRead : matrixOfTensor (TreeCandidate.Program.read (energy idx) value) =
+      (EnergyLeaf.finiteEnergyLeafForm (l.decodeWithPins value D same) K
+        (tables K).basis ((tables K).mode (l.decodeWithPins value D same))).submatrix e.symm e.symm :=
+    Matrix.ext (linkEnergy K)
   have formRead := p.remainderView_at l value D same v order order_eq K turn s columns tree raw matchTree
-    tables cols range energy (linkEnergy K)
+    tables cols range energy energyRead
   have href : (range idx).eval (.cons value .nil) = .cons (matrixEntries (t.range.submatrix e.symm id)) .nil := by
     rw [readTuple]
     congr 1
