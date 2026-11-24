@@ -35,7 +35,9 @@ private def quadratureEntry (K : Fin n) (i : Fin (v.cellPlan.rows K)) (j : Fin (
   let wall : Fin 4 → Values P R0 := fun f => (l).toLayout.walls.pipeMaps (wallEndpoint K f)
   let volume := OwnVolumeViews.fromWalls ((l).toLayout.endpoints K) (radial K) (height K)
   match ((l).cellRow K).symm j with
-  | .inl (.inl ⟨ι, d⟩) =>
+  | .inl (.inl b) =>
+    let ι := b.1
+    let d := b.2
     let L := CellCalculusLayout.layout shift (skeletonRow shift) K ι.1
     let cross := couplingColumnView L volume (v.crossColumnMap s a degree K i ι.1) d
     if ι.1 = label then
