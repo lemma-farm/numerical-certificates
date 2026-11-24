@@ -146,6 +146,38 @@ def replay(targets, check, proofs=PROOFS, prerequisites=(), select_source=None):
         subprocess.run(["lean", str(CASE / "scripts" / check)], cwd=CASE, env=env, check=True)
 
 
+def dependencies(check):
+    """Collect the local targets, upstream modules and ordered replay scripts."""
+    targets, proofs = {}, {}
+    finished = []
+    visiting = set()
+
+    def visit(module):
+        if module in finished:
+            return
+        if module in visiting:
+            raise ValueError(f"Cyclic replay import at {module}")
+        visiting.add(module)
+        source = (CASE / "scripts" / f"{module}.lean").read_text(encoding="utf-8")
+        for imported in IMPORT.findall(source):
+            if imported.startswith("Upstream"):
+                visit(imported)
+            elif imported.startswith("Breakdown."):
+                proofs[imported.removeprefix("Breakdown.")] = None
+            else:
+                targets[imported] = None
+        visiting.remove(module)
+        finished.append(module)
+
+    visit(check)
+    return tuple(targets), tuple(proofs), tuple(finished[:-1])
+
+
+def check_pinned(module):
+    targets, proofs, prerequisites = dependencies(module)
+    replay(targets, f"{module}.lean", proofs, prerequisites=prerequisites)
+
+
 def main():
     replay(TARGETS, "UpstreamFieldCheck.lean")
     print("Upstream field and candidate checks passed.")
