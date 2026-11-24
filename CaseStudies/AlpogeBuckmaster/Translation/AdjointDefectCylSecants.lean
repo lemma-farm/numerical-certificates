@@ -66,25 +66,5 @@ theorem pin_round_of_packed_bound (s : PotentialEntry.Layout P n k)
       (cylindricalField_tuple_eval _ (PotentialEntry.cylindricalWitness s w l) m σ) (pin l σ y)] at pass
     exact pass
 
-theorem pin_round_of_packed_checks (s : PotentialEntry.Layout P n k)
-    (w : (PotentialEntry.certificate s).witness) (m : ℕ)
-    (d : ExtendedCertificateData k) (r : AdjointDefectEntry k)
-    (predicted : Fin k → TensorMap [P,R0,Vec 3] [Mat 3 3])
-    (pin : ∀ l σ y, (predicted l).eval (fieldPoint w.val σ y) = .cons (matrixTensor (d.pin l σ y)) .nil)
-    (L : Fin k → NNReal) (cap : Fin k → ℝ → Space → ℝ)
-    (energy : EnergyChecks w.val shells (Set.univ : Set (Fin k → ℝ))
-      (fun _ σ y => ∑ l, cap l σ y) r.pinRound)
-    (lipPass : ∀ l σ x y ε, 0 < ε → 0 <
-      ((pointLipschitz (cylindricalField (PotentialEntry.cylindrical s l) m)).eval
-        (pairArgs w.val σ x y (L l) ε)).get .here (fun i => Fin.elim0 i))
-    (secantPass : ∀ l σ y, ∀ h ∈ Set.Ioo (0 : ℝ) 1, ∀ ε > 0, 0 <
-      ((pointSecantMargin (cylindricalField (PotentialEntry.cylindrical s l) m) (predicted l)).eval
-        (marginArgs w.val σ y h (cap l σ y) ε)).get .here (fun i => Fin.elim0 i)) :
-    let r' := {r with pins := (PotentialEntry.decodePinShape s w.val m).pinData}
-    ∀ c : Fin k → ℝ,
-      periodLIntegral (fun σ y => matSq (∑ l, c l • (d.pin l σ y - fderiv ℝ (r'.pins.potential l σ) y))) ≤
-        ENNReal.ofReal (r'.pinRound ^ 2 * ∑ l, c l ^ 2) :=
-  pin_round_of_packed_bound s w m d r predicted pin L cap energy.bound_const lipPass secantPass
-
 end
 end AlpogeBuckmaster.Translation.AdjointDefectEnclosure

@@ -1,6 +1,7 @@
 import Translation.AdjointDefectNativeEnergyPrograms
 import Translation.AdjointDefectNativeMatrixChecks
 import Translation.AdjointDefectNativeLipschitz
+import Translation.PinCartesian
 
 namespace AlpogeBuckmaster.Translation.InstanceData.Reduction.Native
 

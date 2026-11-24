@@ -1,14 +1,13 @@
 import Translation.AdjointDefectNativeFamily
 import Translation.AdjointDefectNativePrefix
-import Translation.AdjointDefectPinCartesian
 import Translation.AdjointDefectPotential
 import Certificate.AdjointDefectDensity
+import Certificate.AdjointDefectSecantSamples
 
 namespace AlpogeBuckmaster.Translation.InstanceData.Reduction.Native
 
 open NumericalCertificates RealNode Breakdown AdjointDefectEnclosure
 open ShiftEnclosure (vectorTensor normSq_eval)
-open private secantBundlePremise from Translation.AdjointDefectSecantBundle
 open private one from Translation.AppendBlock
 
 noncomputable section

@@ -6,6 +6,7 @@ import Translation.AdjointDefectNativePrograms
 import Translation.AdjointDefectFreeValue
 import Translation.AdjointDefectParameterView
 import Translation.CellReductionJoin
+import Translation.PinCartesian
 
 namespace AlpogeBuckmaster.Translation.InstanceData.Reduction.Native
 
