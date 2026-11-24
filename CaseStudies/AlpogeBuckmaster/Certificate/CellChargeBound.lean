@@ -85,8 +85,7 @@ def curlSign : TensorMap [R0,R0] [R0] :=
 
 /-- The same displacement step and directional bounds are tested on the
 closed cell. Mean and wave residuals share the zero Fourier coefficient. -/
-def rowAt (s : Layout P n) (K : Fin n) (i : {i // i ∈ (s.mesh.cells K).resolved}) : Region P Tests :=
-  let c := s.charges K i
+def rowAtCharge (s : Layout P n) (K : Fin n) (c : TensorMap [P,R0,R0] [Vec 4]) : Region P Tests :=
   let q := query (s.walls K)
   let slack : TensorMap (Args P) [R0] := .ret (.cons (.next .here) .nil)
   let strainSign := ((readCharge c 0).pairMaps slack).pipeMaps curlSign
@@ -95,6 +94,9 @@ def rowAt (s : Layout P n) (K : Fin n) (i : {i // i ∈ (s.mesh.cells K).resolve
     (⟨[[]], q.pipeMaps ((referenceArgs s c).pipeMaps (FarFieldStrain.referenceSecants s.shift))⟩ : Region P Tests).inter <|
     (⟨[[]], q.pipeMaps ((meanArgs s c).pipeMaps FarFieldVort.mean)⟩ : Region P Tests).inter
     ⟨[[]], q.pipeMaps ((waveArgs s c).pipeMaps FarFieldVort.wave)⟩
+
+def rowAt (s : Layout P n) (K : Fin n) (i : {i // i ∈ (s.mesh.cells K).resolved}) : Region P Tests :=
+  rowAtCharge s K (s.charges K i)
 
 def rows (s : Layout P n) : List (Region P Tests) :=
   (List.finRange n).flatMap fun K => (CellBoxReplay.labelList (s.mesh.cells K).resolved).map (rowAt s K)

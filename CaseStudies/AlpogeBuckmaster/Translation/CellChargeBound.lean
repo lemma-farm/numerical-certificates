@@ -27,15 +27,14 @@ structure RowChecks (s : Layout P n) (c : TensorMap [P,R0,R0] [Vec 4])
     (.cons (hessianTable s w σ (cylPoint p.1 θ p.2)) (.cons (meanTable s w p)
       (.cons (scalar θ) (.cons (vector u) (.cons (scalar (chargeValue c w p 2)) (.cons (scalar ε) .nil)))))))
 
-theorem rowChecks_of_mem (s : Layout P n) (w : Tensor P) (K : Fin n)
-    (i : {i // i ∈ (s.mesh.cells K).resolved}) (ε x z σ θ : ℝ)
+theorem rowChecks_of_charge_mem (s : Layout P n) (w : Tensor P) (K : Fin n)
+    (c : TensorMap [P,R0,R0] [Vec 4]) (ε x z σ θ : ℝ)
     (seed : Space) (v : Fin 3 → ℂ) (u : Space)
-    (pass : (rowAt s K i).Mem w (tests ε (x,z) σ θ seed v u)) :
-    RowChecks s (s.charges K i) w ε (CellLeafQuery.point (CellLeafQuery.decodeBox (s.walls K) w) x z)
+    (pass : (rowAtCharge s K c).Mem w (tests ε (x,z) σ θ seed v u)) :
+    RowChecks s c w ε (CellLeafQuery.point (CellLeafQuery.decodeBox (s.walls K) w) x z)
       σ θ seed v u := by
   let p := CellLeafQuery.point (CellLeafQuery.decodeBox (s.walls K) w) x z
-  let c := s.charges K i
-  simp only [rowAt, Region.inter_mem] at pass
+  simp only [rowAtCharge, Region.inter_mem] at pass
   obtain ⟨hstep,hsign,hstrain,hmean,hwave⟩ := pass
   unfold Region.Mem at hstep hsign hstrain hmean hwave
   have hq := query_eval (s.walls K) w ε x z σ θ seed v u
@@ -60,6 +59,14 @@ theorem rowChecks_of_mem (s : Layout P n) (w : Tensor P) (K : Fin n)
   change allPositive [[]] (.cons (scalar (ShiftEnclosure.packedEntry (shiftTable s w) 0
     (ShiftEnclosure.offStep s.shift))) .nil) at hstep
   exact ⟨hstep.1 scalarCoord, hsign.1 scalarCoord, hstrain, hmean, hwave⟩
+
+theorem rowChecks_of_mem (s : Layout P n) (w : Tensor P) (K : Fin n)
+    (i : {i // i ∈ (s.mesh.cells K).resolved}) (ε x z σ θ : ℝ)
+    (seed : Space) (v : Fin 3 → ℂ) (u : Space)
+    (pass : (rowAt s K i).Mem w (tests ε (x,z) σ θ seed v u)) :
+    RowChecks s (s.charges K i) w ε (CellLeafQuery.point (CellLeafQuery.decodeBox (s.walls K) w) x z)
+      σ θ seed v u :=
+  rowChecks_of_charge_mem s w K (s.charges K i) ε x z σ θ seed v u pass
 
 private theorem fold_mem {R : Region P Tests} (w : Tensor P) (x : Tuple Tensor Tests)
     (rs : List (Region P Tests)) (hR : R ∈ rs)
@@ -103,21 +110,29 @@ structure EvaluatorLinks (s : Layout P n) (w : Tensor P) (D : CellLayerData k C 
   mean_eq : ∀ (K : Fin D.mesh.count) (p : ℝ × ℝ), p ∈ (D.mesh.box K).rect →
     meanTable s w p = fun x => labelGrad D.azimuthOrder (0,0) (vorticityGradOf D.givenHess) p (x 0,x 1)
 
+theorem checks_of_charge_pass (s : Layout P n) (w : Tensor P)
+    (K : Fin n) (c : TensorMap [P,R0,R0] [Vec 4])
+    (pass : IncludedAt w premise (rowAtCharge s K c)) (ε : ℝ) (he : 0 < ε)
+    (p : ℝ × ℝ) (hp : p ∈ (CellLeafQuery.decodeBox (s.walls K) w).rect)
+    (σ θ : ℝ) (seed : Space) (v : Fin 3 → ℂ) (u : Space) :
+    RowChecks s c w ε p σ θ seed v u := by
+  obtain ⟨x,z,hxz⟩ := CellLeafQuery.exists_point _ hp
+  let t := tests ε (x,z) σ θ seed v u
+  have premise_ok : premise.Mem w t := by
+    unfold Region.Mem
+    change allPositive [[]] ((premise (P := P)).residuals.eval (.cons w t))
+    unfold premise TensorMap.eval
+    exact ⟨fun _ => he, trivial⟩
+  exact hxz ▸ rowChecks_of_charge_mem s w K c ε x z σ θ seed v u (pass t premise_ok)
+
 private theorem checks_of_passes (s : Layout P n) (w : Tensor P)
     (pass : ∀ x, (certificate s).premise.Mem w x → (certificate s).conclusion.Mem w x)
     (K : Fin n) (i : {i // i ∈ (s.mesh.cells K).resolved}) (ε : ℝ) (he : 0 < ε)
     (p : ℝ × ℝ) (hp : p ∈ (CellLeafQuery.decodeBox (s.walls K) w).rect)
     (σ θ : ℝ) (seed : Space) (v : Fin 3 → ℂ) (u : Space) :
-    RowChecks s (s.charges K i) w ε p σ θ seed v u := by
-  obtain ⟨x,z,hxz⟩ := CellLeafQuery.exists_point _ hp
-  let t := tests ε (x,z) σ θ seed v u
-  have premise_ok : (certificate s).premise.Mem w t := by
-    unfold Region.Mem
-    change allPositive [[]] ((premise (P := P)).residuals.eval (.cons w t))
-    unfold premise TensorMap.eval
-    exact ⟨fun _ => he, trivial⟩
-  have row := row_of_conclusion s w t K i (pass t premise_ok)
-  exact hxz ▸ rowChecks_of_mem s w K i ε x z σ θ seed v u row
+    RowChecks s (s.charges K i) w ε p σ θ seed v u :=
+  checks_of_charge_pass s w K (s.charges K i) (fun x h => row_of_conclusion s w x K i (pass x h))
+    ε he p hp σ θ seed v u
 
 attribute [local irreducible] ShiftEnclosure.referenceAt FarFieldVort.meanArguments FarFieldVort.waveArguments
 
