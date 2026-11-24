@@ -165,7 +165,8 @@ theorem PotentialMomentLayout.rangeChecks
     (mesh : IsCellMesh D.mesh)
     (axis : ∀ K : Fin D.mesh.count, (shift.mesh.cells (idx K)).axis = decide ((D.mesh.box K).r₁ = 0))
     (range : (S₀).Matches w)
-    (density : ∀ K term i j, CoefficientChecks
+    (density : ∀ (K : Fin D.mesh.count) (term : KeptTerm Q₀ K)
+      (i j : CellVars (l.withCharges w D same) (l.decodeWithPins w D same) K), CoefficientChecks
       (keptColumns Q₀ (fun K ι => nativeLocalMatrixPoly l w D same K ι.val) K term i j)
       ((V₀).keptPolys w K term i j))
     (fields : ∀ (K : Fin D.mesh.count) (ι : D.mesh.resolved K) (j : Fin 12)
