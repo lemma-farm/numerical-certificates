@@ -41,7 +41,11 @@ def installedNativeCell_of_witness
   have h := cellCalculus_from_installed_cover (s := s) (extra := extra) l basis b inverse src v secants L w cont.2
     ProfileField.givenJets_model_valid ProfileField.agreesWithPaper_of_witness
     witness_differentiableKeys witness_cellFourier
-  have physical := nativeInputs_continuum_of_witness s extra program raw v cover L secants wc
+  have physical : ContinuumConditionsGiven I.D I.X ∧ IsBoxUniform I.D ∧
+      ∃ F : BoundValuesEntry I.D, IsBoundValuesEntry I.D F := by
+    dsimp only [I]
+    rw [v.layer_eq s source w.val]
+    exact cont.1
   exact ⟨h.1,h.2,physical⟩
 
 /-- info: 'AlpogeBuckmaster.Translation.CellReduction.installedNativeCell_of_witness' depends on axioms: [propext, Classical.choice, Quot.sound] -/

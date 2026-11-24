@@ -135,31 +135,9 @@ theorem native_continuum_of_witness
   have project : v.val = source.data tests.val := rfl
   exact continuum_of_nativeRows s source cover L reps k.layout v tests project B N
 
-set_option maxHeartbeats 1600000 in
-/-- The continuum conditions concern the dependent layer and instance
-selected by the native input decoder. -/
-theorem nativeInputs_continuum_of_witness
-    (s : Layout n width c e m) (extra : ℕ) (a : Programs (Data s extra) n (parameters s))
-    (src : InstanceData.Reduction.Native.Sources s (Data s extra))
-    (I : Reduction.Native.InputLayout s (nativeSources s extra src))
-    (cover : ModeCoverLabels.Layout e m)
-    (L : ChecksLayout s (nativeSources s extra src) cover tableWidth)
-    (k : SecantTable s.weights.bounds.labels)
-    (w : (withContinuum s extra a I.reps k L).witness) :
-    let out := I.inputs s (nativeSources s extra src) w.val
-    ContinuumConditionsGiven out.D out.X ∧ IsBoxUniform out.D ∧
-      ∃ F : GivenShape.BoundValuesEntry out.D, GivenShape.IsBoundValuesEntry out.D F := by
-  dsimp only
-  rw [I.layer_eq s (nativeSources s extra src) w.val]
-  exact (native_continuum_of_witness s extra a I.reps k src cover L I.shells I.offset I.globalError w).1
-
 /-- info: 'AlpogeBuckmaster.Translation.CellReduction.native_continuum_of_witness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms native_continuum_of_witness
-
-/-- info: 'AlpogeBuckmaster.Translation.CellReduction.nativeInputs_continuum_of_witness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms nativeInputs_continuum_of_witness
 
 end
 end AlpogeBuckmaster.Translation.CellReduction
