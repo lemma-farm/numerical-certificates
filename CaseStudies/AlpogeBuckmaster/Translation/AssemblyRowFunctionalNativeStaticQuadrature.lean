@@ -12,7 +12,7 @@ namespace AlpogeBuckmaster.Translation.InstanceData.Reduction.Native
 open NumericalCertificates RealNode ComplexNode TreeCandidate.Program
 open Breakdown.CertCell Assembly CellCalculus CellCalculusRecord
 open AssemblyRows AssemblyRows.NativeBand AssemblyCellBlocks.Packed
-open CellReductionCredit (constant)
+open CellReductionCredit (constant ScalarMap)
 open private skeletonRow from Translation.CellCalculusRecordCore
 open private wallEndpoint from Translation.CellCalculusRecord
 noncomputable section
@@ -29,22 +29,29 @@ variable (faceBases : NativePivotBases P (rowLayout s).rowShift) (degree : Fin n
 local notation "shift" => RowActuators.Layout.rowShift (rowLayout s)
 local notation "l" => CellCalculusRecord.FiniteLayout.forReduction s a.reduction a.cells
 
+private def datumOperand {g : RowShift.Layout n} (cells : FiniteLayout P g k)
+    (faces : NativePivotBases P g) (K : Fin n) (b : CellCalculusRecord.NativeVar g K)
+    (label : CellMesh.Key) (test : Fin 3 → Values P (CMat (d+1) (d+1)))
+    (volume : OwnVolumeViews P count) (columns : CellMesh.Key → Fin 12 → Coefficients P q)
+    (frequency : CellMesh.Key → ScalarMap P) : RowComplexMap P :=
+  let ι := b.1
+  let d := b.2
+  let L := CellCalculusLayout.layout g (skeletonRow g) K ι.1
+  let cross := couplingColumnView L volume (columns ι.1) d
+  if ι.1 = label then
+    let face := packedOwnFaceViews cells.toLayout faces K ι
+    let own := nativeOwnRowVector volume face test
+      (constant (labelAzimuth ProfileKey.azimuthOrder ι.1)) (frequency ι.1) d
+    rowAddMap own cross
+  else cross
+
 private def quadratureDatum (K : Fin n) (i : Fin (v.cellPlan.rows K))
     (b : CellCalculusRecord.NativeVar shift K) : RowComplexMap P :=
   let label := v.rowCodeLabel s a K i
   let test := rowTestView (shift).rows (rowFamilyInput s a) K label (v.rowCodeTest s a K i)
   let volume := OwnVolumeViews.fromWalls ((l).toLayout.endpoints K) (radial K) (height K)
-  let ι := b.1
-  let d := b.2
-  let L := CellCalculusLayout.layout shift (skeletonRow shift) K ι.1
-  let cross := couplingColumnView L volume (v.crossColumnMap s a degree K i ι.1) d
-  if ι.1 = label then
-    let face := packedOwnFaceViews (l).toLayout faceBases K ι
-    let own := nativeOwnRowVector volume face test
-      (constant (labelAzimuth ProfileKey.azimuthOrder ι.1))
-      (rowFrequencyView s a (labelTime ι.1)) d
-    rowAddMap own cross
-  else cross
+  datumOperand l faceBases K b label test volume (v.crossColumnMap s a degree K i)
+    (fun mode => rowFrequencyView s a (labelTime mode))
 
 private def quadratureOperand (K : Fin n) (i : Fin (v.cellPlan.rows K))
     (q : CellCalculusRecord.Native shift (l).ports (parameters s) K) : RowComplexMap P :=
