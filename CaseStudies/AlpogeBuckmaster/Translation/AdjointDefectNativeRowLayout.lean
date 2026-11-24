@@ -78,10 +78,6 @@ def nativeAdjointRows (s : Reduction.Layout n width c e m) (a : Sources s P) (l 
     (activeRowCertificate (nativePotentialLayout s).active (rowRegion s a l))
     (nativePinLipschitz s a l.pinLipschitz)
 
-/-- The native reduction and the defect rows check one candidate. -/
-def withAdjointDefectChecks (s : Reduction.Layout n width c e m) (a : Sources s P) (l : AdjointDefectLayout s P) :=
-  CellReduction.join a.reduction (CellReduction.identityView P) (Reduction.certificate s) (nativeAdjointRows s a l)
-
 private def rootRowsWitness (s : Reduction.Layout n width c e m) (a : Sources s P) (l : AdjointDefectLayout s P)
     (w : (nativeAdjointRows s a l).witness) :
     (activeRowCertificate (nativePotentialLayout s).active (rowRegion s a l)).witness :=
