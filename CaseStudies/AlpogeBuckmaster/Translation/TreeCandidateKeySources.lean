@@ -1,6 +1,28 @@
 import Translation.TreeCandidateStaticPlan
 import Translation.TreeGaugeReal
 
+namespace AlpogeBuckmaster.Translation.CellCalculusRecord
+open Breakdown.CertCell CellCalculus
+open Breakdown.CellCert.CellCoordinates (keyOf)
+noncomputable section
+
+/-- Transport the skeleton addresses along the mesh used to assemble the paper record. -/
+def Fields.skeletonRows {M : CellMesh} (f : Fields k M) (D : CellLayerData k C e m)
+    (same : M = D.mesh) :
+    (Σ K : Fin M.count, CellVar M K (f.layouts K)) ≃ TreeGauge.SkeletonRow (f.toPaper D same) := by
+  subst M
+  exact Equiv.refl _
+
+theorem Fields.skeletonRows_key {M : CellMesh} (f : Fields k M) (D : CellLayerData k C e m)
+    (same : M = D.mesh) (K : Fin M.count) (a : CellVar M K (f.layouts K)) :
+    TreeGauge.rowKey (f.toPaper D same) (f.skeletonRows D same ⟨K,a⟩) =
+      keyOf ((f.layouts K).layout a.1.1) a.2 := by
+  subst M
+  rfl
+
+end
+end AlpogeBuckmaster.Translation.CellCalculusRecord
+
 namespace AlpogeBuckmaster.Translation.TreeCandidate.Static
 open NumericalCertificates RealNode Breakdown.CertCell
 open Breakdown.CellCert.CellCoordinates Breakdown.CellCert.CellFormula
@@ -24,15 +46,15 @@ variable {s : RowShift.Layout n} (l : FiniteLayout P s k) (w : Tensor P)
 private def coord (v : TensorMap [P] [Vec d]) (w : Tensor P) (i : Fin d) : ℝ :=
   project v w (vecCoord i)
 
+set_option allowUnsafeReducibility true in
+attribute [local reducible] CellCalculusRecord.Layout.mesh CellCalculusLayout.mesh CellMesh.decodeMesh
+  FiniteLayout.withCharges FiniteLayout.decodeWithPins FiniteLayout.decode CellCalculusRecord.withPinProfiles
+
 /-- Interpret a native datum address in the actual closed-pin cell record. -/
 def paperDatum (D : CellLayerData k C e m) (same : l.toLayout.mesh w = D.mesh)
-    (K : Fin n) (a : NativeVar s K) : TreeGauge.SkeletonRow (l.decodeWithPins w D same) := by
-  cases D with
-  | mk cert pieces bounds given givenHess givenLabels azimuthOrder mesh rows model modelErrors charges
-      pinValues actuatorValues coercivity formCoercivity pinWeight =>
-    dsimp at same
-    subst mesh
-    exact ⟨K, cast (l.toLayout.cellVar_eq w K).symm a⟩
+    (K : Fin n) (a : NativeVar s K) : TreeGauge.SkeletonRow (l.decodeWithPins w D same) :=
+  (l.fields w D same).skeletonRows (l.withCharges w D same) same
+    ⟨K, cast (l.toLayout.cellVar_eq w K).symm a⟩
 
 def KeySource.read (D : CellLayerData k C e m) (same : l.toLayout.mesh w = D.mesh) : KeySource P s → SkeletonKey
   | .datum K a =>
