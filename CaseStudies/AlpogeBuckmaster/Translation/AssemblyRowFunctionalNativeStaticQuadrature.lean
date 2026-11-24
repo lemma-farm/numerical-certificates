@@ -4,6 +4,7 @@ import Translation.AssemblyRowFunctionalNativeFacesPacked
 import Translation.AssemblyRowFunctionalNativeCoupling
 import Translation.AssemblyRowFunctionalNativeActuatorColumn
 import Translation.AssemblyRowFunctionalNativeStaticRowMap
+import Translation.AssemblyRowFunctionalNativeStack
 import Translation.AssemblyRowFunctionalNativeCrossView
 
 namespace AlpogeBuckmaster.Translation.InstanceData.Reduction.Native
@@ -28,26 +29,32 @@ variable (faceBases : NativePivotBases P (rowLayout s).rowShift) (degree : Fin n
 local notation "shift" => RowActuators.Layout.rowShift (rowLayout s)
 local notation "l" => CellCalculusRecord.FiniteLayout.forReduction s a.reduction a.cells
 
-private def quadratureOperand (K : Fin n) (i : Fin (v.cellPlan.rows K))
-    (q : CellCalculusRecord.Native shift (l).ports (parameters s) K) : RowComplexMap P :=
+private def quadratureDatum (K : Fin n) (i : Fin (v.cellPlan.rows K))
+    (b : CellCalculusRecord.NativeVar shift K) : RowComplexMap P :=
   let label := v.rowCodeLabel s a K i
   let test := rowTestView (shift).rows (rowFamilyInput s a) K label (v.rowCodeTest s a K i)
-  let wall : Fin 4 → Values P R0 := fun f => (l).toLayout.walls.pipeMaps (wallEndpoint K f)
   let volume := OwnVolumeViews.fromWalls ((l).toLayout.endpoints K) (radial K) (height K)
+  let ι := b.1
+  let d := b.2
+  let L := CellCalculusLayout.layout shift (skeletonRow shift) K ι.1
+  let cross := couplingColumnView L volume (v.crossColumnMap s a degree K i ι.1) d
+  if ι.1 = label then
+    let face := packedOwnFaceViews (l).toLayout faceBases K ι
+    let own := nativeOwnRowVector volume face test
+      (constant (labelAzimuth ProfileKey.azimuthOrder ι.1))
+      (rowFrequencyView s a (labelTime ι.1)) d
+    rowAddMap own cross
+  else cross
+
+private def quadratureOperand (K : Fin n) (i : Fin (v.cellPlan.rows K))
+    (q : CellCalculusRecord.Native shift (l).ports (parameters s) K) : RowComplexMap P :=
   match q with
-  | .inl (.inl b) =>
-    let ι := b.1
-    let d := b.2
-    let L := CellCalculusLayout.layout shift (skeletonRow shift) K ι.1
-    let cross := couplingColumnView L volume (v.crossColumnMap s a degree K i ι.1) d
-    if ι.1 = label then
-      let face := packedOwnFaceViews (l).toLayout faceBases K ι
-      let own := nativeOwnRowVector volume face test
-        (constant (labelAzimuth ProfileKey.azimuthOrder ι.1))
-        (rowFrequencyView s a (labelTime ι.1)) d
-      rowAddMap own cross
-    else cross
-  | .inr (.inl q) => actuatorColumnView (actuatorView a.actuator K label q) test wall
+  | .inl (.inl b) => quadratureDatum s a v radial height faceBases degree K i b
+  | .inr (.inl actuator) =>
+    let label := v.rowCodeLabel s a K i
+    let test := rowTestView (shift).rows (rowFamilyInput s a) K label (v.rowCodeTest s a K i)
+    let wall : Fin 4 → Values P R0 := fun f => (l).toLayout.walls.pipeMaps (wallEndpoint K f)
+    actuatorColumnView (actuatorView a.actuator K label actuator) test wall
   | _ => rowRealMap (constant 0)
 
 private def quadratureEntry (K : Fin n) (i : Fin (v.cellPlan.rows K)) (j : Fin ((l).rowCount K)) :

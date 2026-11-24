@@ -14,24 +14,29 @@ noncomputable section
 variable {D : CellLayerData k C nE nM} {R : CellCalculusEntry D} {T : TreeEntry D R}
 variable {A : AssemblyEntry D R} {degree count : Fin D.mesh.count → ℕ}
 
+private def finiteDatumRow (degrees : CrossDegreeBounds A degree)
+    (basis : ∀ K, BasisTables (count K)) (K : Fin D.mesh.count)
+    (i : Fin (A.blocks K).rowCount) (b : CellVar D.mesh K (R.layouts K)) : ℂ :=
+  let B := A.blocks K
+  let label := b.1
+  let L := (R.layouts K).layout label.val
+  (if label.val = B.rowLabel i then
+    finiteOwnRowVector L (basis K) (labelAzimuth D.azimuthOrder label.val)
+      (2 * Real.pi * (labelTime label.val : ℝ) * D.model.periodInverse)
+      (rowTestPoly D K B i) b.2
+  else 0) + finiteCouplingRowVector degrees K i label (basis K) b.2
+
 /-- The finite row input computes own, coupling, and actuator entries directly
 from the shared basis, test, field, and face coefficients. -/
 def finiteRowFunctionalMatrix (degrees : CrossDegreeBounds A degree)
     (basis : ∀ K, BasisTables (count K)) (K : Fin D.mesh.count) :
     Matrix (Fin (A.blocks K).rowCount) (CellVars D R K) ℂ :=
-  fun i v =>
+  fun i v => match v with
+  | .inl (.inl datum) => finiteDatumRow degrees basis K i datum
+  | .inr (.inl actuator) =>
     let B := A.blocks K
-    let ι := B.rowLabel i
-    let test := rowTestPoly D K B i
-    match v with
-    | .inl (.inl ⟨ι', d⟩) =>
-      let L := (R.layouts K).layout ι'.1
-      (if ι'.1 = ι then
-        finiteOwnRowVector L (basis K) (labelAzimuth D.azimuthOrder ι'.1 : ℝ)
-          (2 * Real.pi * (labelTime ι'.1 : ℝ) * D.model.periodInverse) test d
-       else 0) + finiteCouplingRowVector degrees K i ι' (basis K) d
-    | .inr (.inl l) => finiteActuatorRow D K ι test l
-    | _ => 0
+    finiteActuatorRow D K (B.rowLabel i) (rowTestPoly D K B i) actuator
+  | _ => 0
 
 theorem finiteRowFunctionalMatrix_eq (degrees : CrossDegreeBounds A degree)
     (basis : ∀ K, BasisTables (count K))
@@ -51,7 +56,7 @@ theorem finiteRowFunctionalMatrix_eq (degrees : CrossDegreeBounds A degree)
       (rowTestPoly D K (A.blocks K) i) hb (basisDegree K ι)
     have coupling := finiteCouplingRowVector_eq degrees mesh K i ι (basis K)
       valid.box_eq hb (basisDegree K ι)
-    simp only [finiteRowFunctionalMatrix, rowFunctionalMatrix, own, coupling]
+    simp only [finiteRowFunctionalMatrix, finiteDatumRow, rowFunctionalMatrix, own, coupling]
   · rfl
   · exact (actuatorRow_entry_eq actuator mesh K i l).symm
   · rfl
