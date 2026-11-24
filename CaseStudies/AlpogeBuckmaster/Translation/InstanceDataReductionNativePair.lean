@@ -53,5 +53,23 @@ theorem InputLayout.pair_budget_of_record
   change pairBudget (⟨I.D, I.R⟩, I.X, I.N.globalError)
   exact Eq.mp (congrArg pairBudget (pairInputs_eq s a v w).symm) h
 
+/-- The cost bound on the replayed cell record transfers to the input tuple. -/
+theorem InputLayout.kappa_nonneg_of_record
+    (h :
+      let B := entries s a v.shells v.offset w
+      let D := replayData s a w v.reps B
+      let l := a.cells.forReduction s a.reduction
+      let same := cellMesh s a w v.reps B
+      let Q := l.withCharges w D same
+      let R : CellCalculusEntry Q := l.decodeWithPins w D same
+      ∀ K : Fin Q.mesh.count, 0 ≤ R.kappaCost K) :
+    let I := v.inputs s a w
+    ∀ K : Fin I.D.mesh.count, 0 ≤ I.R.kappaCost K := by
+  intro I
+  let nonnegative (x : PairInputs (parameters s) (Fin c) e m) : Prop :=
+    ∀ K : Fin x.1.1.mesh.count, 0 ≤ x.1.2.kappaCost K
+  change nonnegative (⟨I.D, I.R⟩, I.X, I.N.globalError)
+  exact Eq.mp (congrArg nonnegative (pairInputs_eq s a v w).symm) h
+
 end
 end AlpogeBuckmaster.Translation.InstanceData.Reduction.Native
