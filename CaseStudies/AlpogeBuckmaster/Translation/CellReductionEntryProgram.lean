@@ -1,4 +1,4 @@
-import Translation.CellReductionJoin
+import Translation.CellReductionJoinIff
 
 namespace AlpogeBuckmaster.Translation.CellReduction
 open NumericalCertificates
@@ -33,11 +33,11 @@ def certificate : Certificate P p.Tests :=
 def withParent (base : Certificate P tests) : Certificate P (JointTests tests p.Tests) :=
   join (identityView P) (identityView P) base p.certificate
 
-def parentPass (base : Certificate P tests) (w : (p.withParent base).witness) : base.witness :=
-  firstWitness (identityView P) (identityView P) base p.certificate w
-
-def entryPass (base : Certificate P tests) (w : (p.withParent base).witness) : p.certificate.witness :=
-  lastWitness (identityView P) (identityView P) base p.certificate w
+/-- The entry suffix and its parent both pass on the original tensor. -/
+theorem passParts (base : Certificate P tests) (w : (p.withParent base).witness) :
+    IncludedAt w.val base.premise base.conclusion ∧
+      IncludedAt w.val p.certificate.premise p.certificate.conclusion :=
+  (join_included_iff (identityView P) (identityView P) base p.certificate w.val).1 w.property
 
 variable (w : p.certificate.witness)
 
@@ -59,14 +59,6 @@ def rowsPass : p.rows.witness :=
 def eliminationPass : p.elimination.witness :=
   lastWitness (identityView P) (identityView P) p.rows p.elimination (p.rowPairPass w)
 
-theorem parentPass_val (base : Certificate P tests) (v : (p.withParent base).witness) :
-    (p.parentPass base v).val = v.val := rfl
-theorem entryPass_val (base : Certificate P tests) (v : (p.withParent base).witness) :
-    (p.entryPass base v).val = v.val := rfl
-theorem companionsPass_val : (p.companionsPass w).val = w.val := rfl
-theorem entriesPass_val : (p.entriesPass w).val = w.val := rfl
-theorem rowsPass_val : (p.rowsPass w).val = w.val := rfl
-theorem eliminationPass_val : (p.eliminationPass w).val = w.val := rfl
 
 end EntryPrograms
 end
