@@ -30,20 +30,26 @@ local notation "R" => l.decodeWithPins w D same
 
 /-- The only row input here belongs to the same dependent signed tree.
 All assembly, coupling, and cover fields are read from fixed finite views. -/
-def CoverViews.seeds {T : TreeEntry Q R} (rows : RowEntry Q R T)
-    (closed : ∀ i, (D.actuatorValues i).IsConjugateClosed D.mesh.box) :
-    PackedSeeds P (p.axes l w D same) T :=
+def CoverViews.rawEntries {T : TreeEntry Q R} (rows : RowEntry Q R T) : CellLayerEntries Q R T :=
   let cls := WeightEnclosure.LabelAlignment.classes weights g.labels
   let table := project g.data w
   let exterior := project farData w
-  { actuatorClosed := closed
-    coupling := v.couplingLayout l w D same
+  { assembly := decodeAssembly (p.axes l w D same) (v.blockTables l w D same) (AssemblyRows.cellActuatorModel Q)
+    coupling := AssemblyCouplingPacked.decode (v.couplingLayout l w D same) w
     offModes := ModeCoverNative.decodeOff Q g.labels cls g.tables g.cellShift l chart table
       (congrArg CellMesh.count same).symm w
     exterior := ModeCoverNative.decodeExterior Q g.labels cls g.tables chart table
       (ExteriorCoverData.decodeCharges far g.charges exterior)
     farField := FarField.decode far exterior
     rows := rows }
+
+/-- The checked actuator closure equips these same entries with their proof adapter. -/
+def CoverViews.seeds {T : TreeEntry Q R} (rows : RowEntry Q R T)
+    (closed : ∀ i, (D.actuatorValues i).IsConjugateClosed D.mesh.box) :
+    PackedSeeds P (p.axes l w D same) T :=
+  let Y := g.rawEntries l w D same v weights chart far farData rows
+  { actuatorClosed := closed, coupling := v.couplingLayout l w D same, offModes := Y.offModes,
+    exterior := Y.exterior, farField := Y.farField, rows := rows }
 
 def CoverViews.entries {T : TreeEntry Q R} (rows : RowEntry Q R T)
     (closed : ∀ i, (D.actuatorValues i).IsConjugateClosed D.mesh.box) : CellLayerEntries Q R T :=

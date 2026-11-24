@@ -103,8 +103,8 @@ theorem ModelChecks.symmetry (h : ModelChecks P) (model : InstanceModel.ModelFac
   · exact sub_eq_zero.mp (zero_of_check (h.symmetric K ⟨α, hm⟩ p hp) (a, b))
   · rw [model.strain_off_labels K α hm a b p, model.strain_off_labels K α hm b a p]
 
-structure Checks (A : AssemblyEntry D R) (P : CouplingEntries D R)
-    (creditLabel : Fin R.creditCount → ℤ × ℤ) (T : GramTables D R) : Prop where
+structure CoreChecks (A : AssemblyEntry D R) (P : CouplingEntries D R)
+    (creditLabel : Fin R.creditCount → ℤ × ℤ) : Prop where
   localBudgets : LocalChecks A P
   cover : CoverChecks A P creditLabel
   waves : WaveChecks P
@@ -112,17 +112,22 @@ structure Checks (A : AssemblyEntry D R) (P : CouplingEntries D R)
   region : RegionChecks D
   model : ModelChecks P
   source : SourceChecks A P
-  grams : GramChecks T
   stretch : ∀ K ι, ι ∉ D.mesh.resolved K →
     WeakMargins (fun _ : Fin 1 => (R.entryCharges K ι).stretchConst - Real.sqrt (7 / 2))
 
+structure Checks (A : AssemblyEntry D R) (P : CouplingEntries D R)
+    (creditLabel : Fin R.creditCount → ℤ × ℤ) (T : GramTables D R) : Prop
+    extends CoreChecks A P creditLabel where
+  grams : GramChecks T
+
 variable (A P S) in
-/-- Derive the original paper predicate. The replay premises identify the
-matrix integrals and the source polynomials with the existing decoded entry. -/
-theorem entryConditions_of_checks {creditLabel : Fin R.creditCount → ℤ × ℤ}
-    {T : GramTables D R} {degree : Fin D.mesh.count → ℕ}
-    (checked : Checks A P creditLabel T) (can : Canonical P) (model : InstanceModel.ModelFacts D)
-    (replay : MomentReplay A P S T)
+/-- Assemble the checked local tests and the two quadratic margins on the
+native row range. -/
+theorem entryConditions_of_margins {creditLabel : Fin R.creditCount → ℤ × ℤ}
+    {degree : Fin D.mesh.count → ℕ}
+    (checked : CoreChecks A P creditLabel) (can : Canonical P) (model : InstanceModel.ModelFacts D)
+    (kept : ∀ K x, S K x → 0 ≤ keptMargin A P K x)
+    (port : ∀ K x, S K x → 0 ≤ portMargin P K x)
     (fields : ∀ K, AssemblyElimination.BandFields (CellVars D R K) (A.blocks K).rowCount (degree K))
     (fieldMatch : ∀ K, (fields K).Matches (B := A.blocks K) (D.mesh.box K) (D.mesh.band K))
     (credit : ∀ j, Bridge.IsCreditPatch (R.creditPatch j)) :
@@ -140,8 +145,8 @@ theorem entryConditions_of_checks {creditLabel : Fin R.creditCount → ℤ × �
   exact
   { mesh_valid := mesh
     cell_conditions := cells
-    kept_le := fun K x hx => sub_nonneg.mp (checked.grams.kept_sound replay K x hx)
-    port_dominates := fun K x hx => sub_nonneg.mp (checked.grams.port_sound replay K x hx)
+    kept_le := fun K x hx => sub_nonneg.mp (kept K x hx)
+    port_dominates := fun K x hx => sub_nonneg.mp (port K x hx)
     balance_pos := fun K ι hi => loc.balance_pos K ⟨ι, hi⟩
     group_pos := loc.group_pos
     length_pos := loc.length_pos
@@ -217,6 +222,18 @@ theorem entryConditions_of_checks {creditLabel : Fin R.creditCount → ℤ × �
     model_strain_symmetric := checked.model.symmetry model
     groups_cover := fun K ι hi => cov.groups_cover K ⟨ι, hi⟩
     charges_cover := checked.exterior.sound cov order }
+
+variable (A P S) in
+theorem entryConditions_of_checks {creditLabel : Fin R.creditCount → ℤ × ℤ}
+    {T : GramTables D R} {degree : Fin D.mesh.count → ℕ}
+    (checked : Checks A P creditLabel T) (can : Canonical P) (model : InstanceModel.ModelFacts D)
+    (replay : MomentReplay A P S T)
+    (fields : ∀ K, AssemblyElimination.BandFields (CellVars D R K) (A.blocks K).rowCount (degree K))
+    (fieldMatch : ∀ K, (fields K).Matches (B := A.blocks K) (D.mesh.box K) (D.mesh.band K))
+    (credit : ∀ j, Bridge.IsCreditPatch (R.creditPatch j)) :
+    PotentialEntryConditions D R A P S :=
+  entryConditions_of_margins A P S checked.toCoreChecks can model
+    (checked.grams.kept_sound replay) (checked.grams.port_sound replay) fields fieldMatch credit
 
 end
 end AlpogeBuckmaster.Translation.AssemblyPotential

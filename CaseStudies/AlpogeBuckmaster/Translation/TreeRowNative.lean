@@ -1,5 +1,5 @@
 import Certificate.TreeRowNative
-import Translation.TreeCandidateStaticPlan
+import Translation.TreeCandidateStaticCompiler
 import Translation.TreeRowConditions
 import Translation.TreeRowReasonEvaluation
 import Translation.TreeCandidateProgramTools
@@ -40,7 +40,8 @@ inductive Code (p : TreeCandidate.Static.Plan l) (K : Fin n) (a : NativeVar shif
   | key (eval : EvaluationChoice) (parts : Parts p.slaved)
   | split (tile : SplitCode p.slaved p.keys)
   | flux (eval : EvaluationChoice) (ends : Fin 2 → Parts p.slaved)
-  | derived (rows : Finset (NativeRel shift K a))
+  | derived (count : ℕ) (relation : NativeRel shift K a ≃ Fin count)
+      (rows : Finset (NativeRel shift K a))
   | normal (degree : ℕ)
   | leaf (conj : Bool) (source : NativeVar shift K) (parts : Parts p.slaved)
   | unused
@@ -59,7 +60,7 @@ def Code.Sources {p : TreeCandidate.Static.Plan l} {K : Fin n} {a : NativeVar sh
     (c : Code p K a) (P : TensorTy) : Type :=
   match c with
   | .split t => SplitSources P t.tiles t.testRows t.testPowers (t.degree + 1)
-  | .derived _ => Values P (CVec (Fintype.card (NativeRel shift K a)))
+  | .derived count _ _ => Values P (CVec count)
   | .normal degree => Values P (Vec (degree + 1))
   | _ => Unit
 
@@ -73,7 +74,7 @@ def extend {A : Type} [Zero A] (f : Fin m → A) (i : ℕ) : A :=
 @[simp] theorem extend_at {A : Type} [Zero A] (f : Fin m → A) (i : Fin m) :
     extend f i = f i := dite_eq_left i.isLt
 
-def optional {A : Type} (f : Fin m → Option A) (i : ℕ) : Option A :=
+private def optional {A : Type} (f : Fin m → Option A) (i : ℕ) : Option A :=
   if h : i < m then f ⟨i,h⟩ else none
 
 private def dictionaryTest : SkeletonKey → ℕ → ℕ → ℝ
@@ -106,8 +107,6 @@ def SplitCode.decode {D : CellLayerData k C nE nM} {R : CellCalculusEntry D} {T 
   fre i j := (t.ends i j).1.map part
   fim i j := (t.ends i j).2.map part
 
-private def transportOption {S T : Type} (e : S ≃ T) (p : Option S) : Option T := p.map e
-
 /-- Realize one instruction at the selected datum, using the same finite enumeration for relations and weights. -/
 def Code.decode {p : TreeCandidate.Static.Plan l} {K : Fin n} {a : NativeVar shift K}
     (c : Code p K a) {P : TensorTy} (m : c.Sources P) (v : Tensor P)
@@ -119,17 +118,32 @@ def Code.decode {p : TreeCandidate.Static.Plan l} {K : Fin n} {a : NativeVar shi
   let key := keyOf ((R.layouts L).layout b.1.1) b.2
   match c, m with
   | .key eval parts, _ =>
-    .key (eval.decode b.1.1 key) (transportOption part parts.1) (transportOption part parts.2)
+    .key (eval.decode b.1.1 key) ((parts.1.map part)) ((parts.2.map part))
   | .split tile, m => .split (tile.decode dictionary part b.1.1 key m v)
   | .flux eval ends, _ => .flux ⟨eval.decode b.1.1 key,
-      fun j => transportOption part (ends j).1, fun j => transportOption part (ends j).2⟩
-  | .derived rows, m =>
-    .derived (rows.map rel.toEmbedding) (fun j => read m v (vecCoord (Fintype.equivFin _ (rel.symm j))))
+      fun j => (ends j).1.map part, fun j => (ends j).2.map part⟩
+  | .derived _ relation rows, m =>
+    .derived (rows.map rel.toEmbedding) (fun j => read m v (vecCoord (relation (rel.symm j))))
   | .normal degree, m => .normal (extend (fun j => read m v (vecCoord j))) degree
   | .leaf conj source parts, _ =>
-    .leaf conj (datum source) (transportOption part parts.1) (transportOption part parts.2)
+    .leaf conj (datum source) ((parts.1.map part)) ((parts.2.map part))
   | .unused, _ => .unused
 
+def Code.active {p : TreeCandidate.Static.Plan l} {K : Fin n} {a : NativeVar shift K} :
+    Code p K a → Bool
+  | .unused => false
+  | _ => true
+
+theorem Code.decode_active {p : TreeCandidate.Static.Plan l} {K : Fin n} {a : NativeVar shift K}
+    (c : Code p K a) {P : TensorTy} (m : c.Sources P) (v : Tensor P)
+    {D : CellLayerData k C nE nM} {R : CellCalculusEntry D} {T : TreeEntry D R}
+    {L : Fin D.mesh.count} (b : CellVar D.mesh L (R.layouts L))
+    (datum : NativeVar shift K ≃ CellVar D.mesh L (R.layouts L))
+    (rel : NativeRel shift K a ≃ ((R.layouts L).layout b.1.1).RelIndex)
+    (dictionary : Fin p.keys → SkeletonKey) (part : Fin p.slaved ≃ T.Slaved) :
+    ¬ (c.decode m v b datum rel dictionary part).IsUnused ↔ c.active = true := by
+  cases c <;> simp only [Code.decode, Code.active, RowReason.IsUnused, not_false_eq_true, not_true_eq_false,
+    Bool.false_eq_true]
 
 variable (l) (w : Tensor Q) (D : CellLayerData k C nE nM)
     (same : l.toLayout.mesh w = D.mesh)
@@ -208,6 +222,16 @@ def Plan.decode {P : TensorTy} (m : Sources z P) (v : Tensor P)
   zeta := z.zeta
   portDefault := z.portDefault
   ports := z.ports
+
+/-- Read the cell, signed tree, and reason data on one parent payload. -/
+def Plan.decodePacked {P : TensorTy} (cell : Values P Q) (tree : Values P p.Data)
+    (m : Sources z P) (v : Tensor P) (D : CellLayerData k C nE nM)
+    (same : l.toLayout.mesh (read cell v) = D.mesh) (keys : p.KeyValues) :
+    let s := p.realize (read cell v) D same keys
+    let c := p.codes (read cell v) D same keys
+    TreeRowConditions.RowLayout s (TreeCandidate.Packed.tables s c (read tree v)) :=
+  z.decode (read cell v) D same m v keys
+    (TreeCandidate.Packed.tables _ (p.codes (read cell v) D same keys) (read tree v))
 
 end
 end AlpogeBuckmaster.Translation.TreeRowNative
