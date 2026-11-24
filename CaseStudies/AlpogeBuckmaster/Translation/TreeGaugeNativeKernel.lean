@@ -259,18 +259,20 @@ set_option maxHeartbeats 175000 in
 /-- Replay the finite gauge program, including endpoint moments and row
 transport, on the same packed embedding used by the row decoder. -/
 theorem NativeLayout.gauge_of_witness (rows : TreeRowConditions.RowLayout S raw) :
-    (T₀).GaugeKeyConditions ∧ (T₀).RealKeyConditions ∧
-      (T₀).GaugeRowTransport
-        (rowValues rows) := by
+    let T := TreeCandidate.decode S raw
+    T.GaugeKeyConditions ∧ T.RealKeyConditions ∧ T.GaugeRowTransport (rowValues rows) := by
   let pass := subWitness (a.geometryWitness tree v) (qs := (a.views tree).regions)
     (fun _ hr => List.mem_append_left _ hr)
   let passing : (TreeCandidateGaugeProgram.certificate B).witness := ⟨v.val, by
     rw [a.paper_certificate v.val D same tree]
     exact pass.property⟩
-  exact TreeCandidateGaugeProgram.keyConditions_of_witness B passing table
-    (installedProjections a tree v D same rows)
-    (rowValues rows)
+  let clauses (t : Values P p.Data) : Prop :=
+    let T := Packed.entry S C (read t v.val)
+    T.GaugeKeyConditions ∧ T.RealKeyConditions ∧ T.GaugeRowTransport (rowValues rows)
+  have gauge : clauses (B).tree := TreeCandidateGaugeProgram.keyConditions_of_witness
+    B passing table (installedProjections a tree v D same rows) (rowValues rows)
     (installedMatches a tree v D same rows)
+  exact (congrArg clauses (a.asPaper_tree tree v D same)).mp gauge
 
 end
 end AlpogeBuckmaster.Translation.TreeGaugePhysical
