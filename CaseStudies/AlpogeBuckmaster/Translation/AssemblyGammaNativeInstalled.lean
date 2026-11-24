@@ -1,8 +1,6 @@
 import Translation.AssemblyGammaNativeSchedule
 import Translation.AssemblyGammaNativeRangeChecks
 import Translation.AssemblyGammaNativeModeRegions
-import Translation.AssemblyGammaNativeRangeInstalled
-import Translation.CellReductionNativeActuators
 import Translation.InstanceDataReductionNativeRows
 
 namespace AlpogeBuckmaster.Translation.InstanceData.Reduction.Native

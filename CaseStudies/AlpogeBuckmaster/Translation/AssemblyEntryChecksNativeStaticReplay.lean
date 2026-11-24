@@ -28,7 +28,7 @@ local notation "W" => v.blockTables l w D same
 local notation "idx" => TreeRowNative.nativeCell l w D same
 local notation "plan" => t.realize w D same keys
 local notation "codes" => t.codes w D same keys
-local notation "Tree₀" => TreeCandidate.Packed.entry plan codes (read tree w)
+local notation "Tree₀" => TreeCandidate.Packed.entry plan codes (CellCalculusRecord.project tree w)
 local notation "Q" => l.withCharges w D same
 local notation "R" => l.decodeWithPins w D same
 
@@ -141,12 +141,16 @@ theorem entryChecks_of_static (s : PackedSeeds P L Tree₀)
     (order : D.azimuthOrder = shift.rows.azimuthOrder)
     (u : (RowShift.certificate shift).witness) (hs : u.val = l.toLayout.rowData w)
     (source : (RowFamily.certificate shift.rows).witness)
-    (rowLink : ∀ K, RowSource (D := Q) shift.rows row K (idx K) w source)
+    (rowLink : ∀ K : Fin D.mesh.count, RowSource (D := Q) shift.rows row K (idx K) w source)
     (unique : Function.Injective keys.dictionary) (faces : q.Matches w keys.dictionary)
     (address : ∀ K, DirectionAddresses l w D same t q keys K)
     (pass : AssemblyCellBlocks.Passes (staticCertificate l p v t tree q row rank factorInput) w) :
-    EntryChecks L W (s.decode w)
-      (weightFactors L (rank ∘ idx) (nativeFactorInput l p rank factorInput w D same) w (s.decode w) W) := by
+    ∃ rankAt : Fin D.mesh.count → ℕ,
+      ∃ factors : WeightFactors (decodeEntries L W (s.decode w)).assembly rankAt,
+        EntryChecks L W (s.decode w) factors := by
+  refine ⟨rank ∘ idx,
+    weightFactors L (rank ∘ idx) (nativeFactorInput l p rank factorInput w D same) w (s.decode w) W,
+    ?_⟩
   apply entryChecks_of_calculated_cells l w D same v t tree q keys row s _
     (nativeFactorInput l p rank factorInput w D same) u hs source rowLink unique faces address
   intro K
