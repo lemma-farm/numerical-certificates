@@ -1,6 +1,6 @@
 import Certificate.InstanceDataReduction
 import Translation.InstanceDataReductionView
-import Translation.InstanceDataModelLink
+import Translation.InstanceDataComplete
 import Translation.InstanceDataLinkedPins
 import Translation.ReductionAdjoint
 
@@ -11,9 +11,19 @@ open WeightEnclosure
 open private dataMap pull from Certificate.AppendBlock
 open private baseArgs_eval pull_mem select_lift select_all one from Translation.AppendBlock
 open private liftRefs inputRefs from NumericalCertificates.DSL
-open private install_eq from Translation.InstanceDataGivenPins
 open private withQuad from Translation.ReductionAdjoint
 noncomputable section
+
+private theorem install_eq (D : CellLayerData k C nE nM)
+    (X : Instance.InstanceData k C nE nM)
+    (pieces : D.pieces = fun q =>
+      X.weights.pieces (X.epsFrame q) (X.muFrame q) X.epsSpeed X.muSpeed)
+    (symmetries : D.cert.symmetries = modeSymmetries D.azimuthOrder) : install D X = D := by
+  unfold install
+  rw [← pieces]
+  change {D with cert := {D.cert with symmetries := modeSymmetries D.azimuthOrder}} = D
+  rw [← symmetries]
+
 
 abbrev parameters (s : Layout n width c nE nM) := ReductionAdjoint.parameters s.base
 abbrev modelLayout (s : Layout n width c nE nM) := ReductionView.modelLayout s.base s.model

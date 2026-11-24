@@ -65,23 +65,5 @@ def fullShapeWitness (w : (fullCertificate s t forms m pins).witness) :
   exact (pull_mem _ (fullWeightCertificate t.weights forms).conclusion _ _ _ _
     (weightShapeArgs_eval s w.val ε u v)).mp h.2
 
-set_option maxHeartbeats 450000 in
-/-- A single packed witness provides the full instance of the paper on
-the same given-field decoder, with explicit pin, chart and mode data. -/
-theorem instance_of_full_witness (jmax : ℕ)
-    (w : (fullCertificate s t forms (coupledModes s t jmax) pins).witness)
-    (D : CellLayerData s.rowShift.shift.chart.parameters (Fin c) nE nM) (count : D.mesh.count = n)
-    (reps : Finset (ℤ × ℤ)) :
-    let x := coupledInstance s t jmax w.val
-    let cell := coupledCell s w.val
-    let A := instanceAmbient s cell D count pins x
-    let d := GivenCandidate.decodedData s cell reps A rfl
-    let X := GivenCandidate.instanceData s cell x
-    Instance.IsInstanceEntry d X ∧ Bridge.IsModeClass d.cert.symmetries d.azimuthOrder := by
-  exact instance_of_coupled_witness s t jmax pins
-    (fullCoupledWitness s t forms (coupledModes s t jmax) pins w) D count reps
-    (WeightEnclosure.isWeightValues t.weights forms
-      (fullShapeWitness s t forms (coupledModes s t jmax) pins w))
-
 end
 end AlpogeBuckmaster.Translation.InstanceData
