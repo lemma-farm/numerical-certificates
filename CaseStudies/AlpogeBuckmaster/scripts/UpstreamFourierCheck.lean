@@ -94,7 +94,7 @@ theorem reference_harmonics_span_checked
   reference_harmonics_span ProfileField.agreesWithPaper_of_witness
     (fun c rs v => (witness_exactModes c rs v).velocity) s w reps D count q σ y i
 
-private theorem witness_velocitySymmetries (c : ProfileField.Chart) (rs : List ProfileField.Member)
+theorem witness_velocitySymmetries (c : ProfileField.Chart) (rs : List ProfileField.Member)
     (w : (ProfileField.certificate c rs).witness) :
     let P := ProfileField.shapeParams c rs w.val
     let D := (ProfileField.givenJets c rs w.val).model
