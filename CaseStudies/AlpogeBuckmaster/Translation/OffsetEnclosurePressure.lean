@@ -49,6 +49,21 @@ theorem ae_pressureJet_eq (s : Layout n) (m : ℕ) (w : (candidate s m).witness)
   erw [profile_eq]
   exact hy
 
+theorem ae_pressure_differentiableAt (s : Layout n) (m : ℕ) (w : (candidate s m).witness)
+    (q : Fin (count s) → ℝ) (t : ℝ) :
+    let b := baseData s m w.val
+    let Pr := InstantiationCandidate.decodePressure s (ReductionCandidate.core s b)
+    ∀ᵐ y : Space ∂volume, DifferentiableAt ℝ (Pr.pressure (profile s b) q t) y := by
+  intro b Pr
+  let v := shiftWitness s m w
+  let p := InstantiationCandidate.pressureData s (ReductionCandidate.core s b)
+  have h := PressureShape.ae_shiftPressure_differentiableAt (shiftLayout s) s.pressure v p q t
+  have hv : v.val = InstantiationCandidate.shiftTable s (ReductionCandidate.core s b) :=
+    shiftWitness_data s m w
+  rw [hv] at h
+  rw [profile_eq]
+  exact h
+
 /-- The pressure used in a fixed centre or tangent coefficient comes from its
 individual packed field, with the same stationary phase as the paper term. -/
 theorem ae_pressureCoefficientJet_eq (s : Layout n) (m : ℕ) (w : (candidate s m).witness)
