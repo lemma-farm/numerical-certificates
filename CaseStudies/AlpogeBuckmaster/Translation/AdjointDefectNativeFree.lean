@@ -1,8 +1,5 @@
 import Translation.AdjointDefectNativeLinkedFields
 import Translation.AdjointDefectFreeProfiles
-import Translation.AdjointDefectFreeValue
-import Translation.AdjointDefectTangentAE
-import Translation.AdjointDefectSecantBundle
 
 namespace AlpogeBuckmaster.Translation.InstanceData.Reduction.Native
 
@@ -16,21 +13,7 @@ attribute [local irreducible] CellMesh.certificate RowFamily.certificate LinkedP
 
 set_option maxHeartbeats 1700000
 
-private theorem nativeFreeCap_eq
-    (s : Reduction.Layout n width c e m) (a : Sources s P) (shells : ℕ)
-    (offset : TensorMap [P] [Vec (OffsetEnclosure.blockWidth (parameters s) shells)]) (w : Tensor P)
-    (j : Fin (parameters s)) :
-    ((entries s a shells offset w).adjointDefect j).freeValue =
-      AdjointDefectScalars.cap a.adjointDefects w j .freeValue := rfl
-
-private theorem nativeFreeWeights_eq
-    (s : Reduction.Layout n width c e m) (a : Sources s P) (shells : ℕ)
-    (offset : TensorMap [P] [Vec (OffsetEnclosure.blockWidth (parameters s) shells)]) (w : Tensor P)
-    (j : Fin (parameters s)) :
-    ((entries s a shells offset w).adjointDefect j).freeWeight =
-      AdjointDefectScalars.freeWeight a.adjointDefects w j := rfl
-
-attribute [local irreducible] decodePacked entries nativeLinkedWitness LinkedPotentials.reduction DualBounded
+attribute [local irreducible] entries nativeLinkedWitness LinkedPotentials.reduction DualBounded
 
 private theorem nativeFreeRow_eq
     (s : Reduction.Layout n width c e m) (a : Sources s P) (shells : ℕ)
@@ -125,47 +108,6 @@ theorem nativeTangent_ae_differentiable
     (congrArg (fun u : AdjointDefectEntry (parameters s) => u.free q i) row)
     (linkedTangent_ae_differentiable (n := n) s.base.base link B symmetry j i q)
 
-
-def nativeFreeValueLayout (s : Reduction.Layout n width c e m) (a : Sources s P)
-    (j : Fin (parameters s)) (layout : EnergyLayout P m' (parameters s)) : EnergyLayout P m' (parameters s) :=
-  freeValueLayout {layout with bound := AdjointDefectScalars.energyCap a.adjointDefects j .freeValue}
-    a.adjointDefects j (nativeTangentValue s a) (nativeAdjointValue s a j)
-
-/-- The native free-value energy uses the same weights as the scalar
-quadratic budget. It samples the moved tangent and the fixed adjoint. -/
-def native_free_value_of_checks
-    (s : Reduction.Layout n width c e m) (a : Sources s P) (shells : ℕ)
-    (offset : TensorMap [P] [Vec (OffsetEnclosure.blockWidth (parameters s) shells)])
-    (reps : Finset (ℤ × ℤ)) (j : Fin (parameters s))
-    (hj : j ∈ (LinkedPotentials.potentialLayout s.base.base).active)
-    (layout : EnergyLayout P profiles (parameters s))
-    (w : (energyCertificate (nativeFreeValueLayout s a j layout)).witness)
-    (pass : IncludedAt (a.data w.val) (Reduction.certificate s).premise (Reduction.certificate s).conclusion)
-    (agree : ∀ (c : ProfileField.Chart) (rs : List ProfileField.Member)
-      (v : (ProfileField.certificate c rs).witness), ProfileField.AgreesWithPaper c rs v.val)
-    (weights : ∀ i, 0 ≤ AdjointDefectScalars.freeWeight a.adjointDefects w.val j i)
-    (origin : vectorEntry (PotentialEntry.read layout.knots w.val) 0 = 0)
-    (ordered : ∀ i < profiles+1, vectorEntry (PotentialEntry.read layout.knots w.val) i <
-      vectorEntry (PotentialEntry.read layout.knots w.val) (i+1)) :
-    let d := (decodePacked s a shells offset w.val reps).cert
-    let r := (entries s a shells offset w.val).adjointDefect j
-    EnergyChecks w.val profiles d.params (fun q σ y =>
-      (∑ i, r.freeWeight i * ‖r.free q i σ y‖^2) * ‖r.field σ y‖^2) r.freeValue := by
-  intro d r
-  let base := {layout with bound := AdjointDefectScalars.energyCap a.adjointDefects j .freeValue}
-  have hc : cap base w.val = r.freeValue := by
-    change ((AdjointDefectScalars.energyCap a.adjointDefects j .freeValue).eval (.cons w.val .nil)).get
-      .here (fun i => Fin.elim0 i) = _
-    rw [AdjointDefectScalars.energyCap_eval]
-    exact (nativeFreeCap_eq s a shells offset w.val j).symm
-  have weightEq : r.freeWeight = AdjointDefectScalars.freeWeight a.adjointDefects w.val j :=
-    nativeFreeWeights_eq s a shells offset w.val j
-  rw [← hc, weightEq]
-  exact freeValueEnergy base a.adjointDefects j (nativeTangentValue s a) (nativeAdjointValue s a j)
-    w d.params r.free r.field weights
-    (fun q _ σ y i => nativeTangentValue_eval s a shells offset w.val pass agree j i q σ y)
-    (fun q _ σ y => nativeAdjointValue_eval s a shells offset w.val pass agree j hj q σ y)
-    origin ordered
 
 /-- Each free dual field is bounded by the corresponding coefficient in the
 same scalar table used by the diagonal free budget. -/
