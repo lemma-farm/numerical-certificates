@@ -28,13 +28,13 @@ variable (faceBases : NativePivotBases P (rowLayout s).rowShift) (degree : Fin n
 local notation "shift" => RowActuators.Layout.rowShift (rowLayout s)
 local notation "l" => CellCalculusRecord.FiniteLayout.forReduction s a.reduction a.cells
 
-private def quadratureEntry (K : Fin n) (i : Fin (v.cellPlan.rows K)) (j : Fin ((l).rowCount K)) :
-    RowComplexMap P :=
+private def quadratureOperand (K : Fin n) (i : Fin (v.cellPlan.rows K))
+    (q : CellCalculusRecord.Native shift (l).ports (parameters s) K) : RowComplexMap P :=
   let label := v.rowCodeLabel s a K i
   let test := rowTestView (shift).rows (rowFamilyInput s a) K label (v.rowCodeTest s a K i)
   let wall : Fin 4 → Values P R0 := fun f => (l).toLayout.walls.pipeMaps (wallEndpoint K f)
   let volume := OwnVolumeViews.fromWalls ((l).toLayout.endpoints K) (radial K) (height K)
-  match ((l).cellRow K).symm j with
+  match q with
   | .inl (.inl b) =>
     let ι := b.1
     let d := b.2
@@ -49,6 +49,10 @@ private def quadratureEntry (K : Fin n) (i : Fin (v.cellPlan.rows K)) (j : Fin (
     else cross
   | .inr (.inl q) => actuatorColumnView (actuatorView a.actuator K label q) test wall
   | _ => rowRealMap (constant 0)
+
+private def quadratureEntry (K : Fin n) (i : Fin (v.cellPlan.rows K)) (j : Fin ((l).rowCount K)) :
+    RowComplexMap P :=
+  quadratureOperand s a v radial height faceBases degree K i (((l).cellRow K).symm j)
 
 /-- Compile finite row entries in the same order as the signed cell layout.
 The polynomial and geometry coefficients are projected from the common input. -/

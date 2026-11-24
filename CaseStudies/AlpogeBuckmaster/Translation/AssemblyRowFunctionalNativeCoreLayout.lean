@@ -1,4 +1,5 @@
 import Translation.InstanceDataReductionNativeCompanionsPotential
+import Translation.InstanceDataReductionNativeRows
 import Translation.AssemblyCellLayer
 import Translation.CellLeafBasisCandidate
 
@@ -24,18 +25,22 @@ abbrev InputLayout.rowAxes := v.potentialAxes s a w
 def InputLayout.rowBlockTables :=
   v.assembly.blockTables l w D₀ same
 
-/-- Attach the model's checked conjugacy to the entries already installed by
-the common input decoder. The resulting assembly and coupling are definitionally
-the original ones. -/
+def InputLayout.rowPackedSeeds
+    (closed : ∀ i, ((D₀).actuatorValues i).IsConjugateClosed (D₀).mesh.box) :
+    PackedSeeds P (v.cellPlan.axes l w D₀ same)
+      (TreeCandidate.decode (v.treeLayout s a w) (v.treeTables s a w)) :=
+  v.cover.seeds l w D₀ same v.assembly s.weights.weights
+    (WeightEnclosure.decodeWeights s.weights.weights (Reduction.weightData s (a.data w))).chart
+    a.exterior a.exteriorData
+    (TreeRowConditions.decodeRows (v.treeLayout s a w) (v.treeTables s a w) (v.rowsLayout s a w))
+    closed
+
+/-- Equip the installed entries with the model's checked actuator closure. -/
 def InputLayout.rowSeeds
     (closed : ∀ i, ((I).D.actuatorValues i).IsConjugateClosed (I).D.mesh.box) :
-    Seeds (I).D (I).R (I).T where
-  actuatorClosed := closed
-  coupling := (I).Y.coupling
-  offModes := (I).Y.offModes
-  exterior := (I).Y.exterior
-  farField := (I).Y.farField
-  rows := (I).Y.rows
+    Seeds (I).D (I).R (I).T := by
+  dsimp only [InputLayout.inputs]
+  exact (v.rowPackedSeeds s a w closed).decode w
 
 variable (radial height : (K : Fin n) → TensorMap [P]
   [EnergyLeaf.BasisCoefficients (CellCalculusRecord.FiniteLayout.basisDegree (rowLayout s).rowShift K)])

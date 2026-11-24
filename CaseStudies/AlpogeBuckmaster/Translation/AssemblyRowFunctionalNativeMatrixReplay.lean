@@ -36,6 +36,28 @@ attribute [local irreducible] AssemblyGamma.nativePaperRow finiteRowFunctionalMa
   AssemblyElimination.rowRangeMatrixWithHead AssemblyGamma.nativeRangeOn
   TreeCandidate.decode TreeRowConditions.decodeRows FiniteRowMapChecks
 
+section Quadrature
+
+variable (x : Tensor P)
+local notation "source₀" => v.layerSource s a x
+local notation "mesh₀" => v.sameMesh s a x
+local notation "layer₀" => (layout₀).withCharges x source₀ mesh₀
+local notation "calculus₀" => (layout₀).decodeWithPins x source₀ mesh₀
+local notation "assembly₀" => AssemblyCellBlocks.decodeAssembly
+  (v.cellPlan.axes layout₀ x source₀ mesh₀) (v.assembly.blockTables layout₀ x source₀ mesh₀)
+  (cellActuatorModel layer₀)
+
+/-- The compiled quadrature evaluates the finite row functional at every native row coordinate. -/
+def InputLayout.RowMapQuadratureMatches (bounds : CrossDegreeBounds assembly₀ degree) : Prop :=
+  ∀ (K : Fin (source₀).mesh.count) (y : CellVars layer₀ calculus₀ K)
+    (i : Fin ((assembly₀).blocks K).rowCount),
+    read (v.rowQuadrature s a radial height faceBases degree (v.rangeCell s a x K)) x
+      (pairCoord i (AssemblyGamma.nativePaperRow (l := layout₀) x source₀ mesh₀ K y)) =
+    finiteRowFunctionalMatrix (D := layer₀) (R := calculus₀) (A := assembly₀) bounds
+      (fun K => (v.rowEnergy s a x radial height K).basis) K i y
+
+end Quadrature
+
 variable (w : (v.rowMapCertificate s a radial height faceBases degree q).witness)
 local notation "I" => InputLayout.inputs s a v w.val
 local notation "D₀" => v.layerSource s a w.val
@@ -63,13 +85,10 @@ theorem InputLayout.rowMapChecks_of_compiled
     (closed : ∀ i, ((I).D.actuatorValues i).IsConjugateClosed (I).D.mesh.box)
     (bounds : CrossDegreeBounds Asm degree)
     (range : (S).Matches w.val)
-    (quadrature : ∀ (K : Fin (D₀).mesh.count) (x : CellVars d₀ rec₀ K)
-      (i : Fin ((Asm).blocks K).rowCount),
-      read (v.rowQuadrature s a radial height faceBases degree (v.rangeCell s a w.val K)) w.val
-        (pairCoord i (AssemblyGamma.nativePaperRow (l := layout₀) w.val D₀ same₀ K x)) =
-      finiteRowFunctionalMatrix (D := d₀) (R := rec₀) (A := Asm) bounds RhsBasis K i x) :
+    (quadrature : v.RowMapQuadratureMatches s a radial height faceBases degree w.val bounds) :
     FiniteRowMapChecks (D := d₀) (R := rec₀) (A := Asm) bounds RhsBasis
       row₀ width₀ columns₀ := by
+  unfold InputLayout.RowMapQuadratureMatches at quadrature
   let L := Axes₀
   let D := D₀
   let same := same₀
