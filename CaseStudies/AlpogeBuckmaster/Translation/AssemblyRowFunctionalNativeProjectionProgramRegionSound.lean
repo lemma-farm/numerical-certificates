@@ -8,7 +8,7 @@ namespace AlpogeBuckmaster.Translation.InstanceData.Reduction.Native
 open NumericalCertificates Breakdown.CertCell Assembly
 open AssemblyCellBlocks AssemblyCellBlocks.Packed AssemblyRows AssemblyRows.ProjectionProgram
 open TreeCandidate.Program (read)
-open private fixedMode normalColumn inverseColumn bulkColumn from Translation.AssemblyRowFunctionalNativeProjectionProgramRegions
+open private fixedMode from Translation.AssemblyRowFunctionalNativeProjectionProgramRegions
 noncomputable section
 set_option hygiene false
 set_option maxRecDepth 2200

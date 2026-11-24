@@ -8,9 +8,7 @@ open NumericalCertificates RealNode ComplexNode TensorMap
 open Breakdown Breakdown.CertCell Breakdown.CertCell.Assembly AssemblyCellBlocks.Packed
 open TreeCandidate.Packed (fieldOffset realVector realMatrix)
 open private fields from Translation.AssemblyCellBlockPack
-open private cellTables from Translation.AssemblyCellBlockPack
 open private read from Translation.AssemblyCellBlockPack
-open private flagSet from Translation.AssemblyCellBlocks
 
 /-- Both group caps are projected from the same amplitude columns used by
 the decoded potential data. -/

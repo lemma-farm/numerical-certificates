@@ -9,7 +9,7 @@ open TreeCandidate.Program (Values read read_pipeMaps)
 open AssemblyElimination (ofCoeff Coeff)
 open Breakdown.CertCell
 open private collect from Translation.AssemblyRowCrossCoefficients
-open private oriented componentPoly from Translation.RowValues
+open private oriented from Translation.RowValues
 
 noncomputable section
 

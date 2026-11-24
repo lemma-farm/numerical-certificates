@@ -5,7 +5,7 @@ namespace AlpogeBuckmaster.Translation.InstanceData.Reduction.Native
 open NumericalCertificates Breakdown.CertCell CellCalculus Assembly
 open AssemblyCellBlocks AssemblyCellBlocks.Packed AssemblyRows
 open AssemblyGamma.NativeCertificate (tested_of_witness)
-open private shapeLabel shapeSide shapeRegion from Translation.AssemblyRowFunctionalNativeRegions
+open private shapeLabel shapeRegion from Translation.AssemblyRowFunctionalNativeRegions
 noncomputable section
 set_option hygiene false
 set_option maxHeartbeats 2400000
@@ -59,10 +59,10 @@ private theorem rowShapePolynomial_at (K : Fin n) (i : Fin (v.cellPlan.rows K)) 
     (v.rowCodeLabel_eq s a w.val K i).symm (v.rowCodeTest_eq s a w.val K i).symm
   exact poly.trans (source.trans codes)
 
-private def checkedShapeSlot
+theorem InputLayout.rowShapeChecks_of_native
     (rows : RowConditions (I).D (I).R A)
-    (cell : CellCalculusConditions (I).D (I).R)
-    (K : Fin n) (i : Fin (v.cellPlan.rows K)) (j : Fin 3) :=
+    (cell : CellCalculusConditions (I).D (I).R) : TestShapeChecks A := by
+  intro K i j
   let mem : shapeRegion s a v K i j ∈ v.rowShapeRegions s a := by
     refine List.mem_flatten.mpr ⟨_, List.mem_ofFn.mpr ⟨K, rfl⟩, ?_⟩
     exact List.mem_flatten.mpr ⟨_, List.mem_ofFn.mpr ⟨i, rfl⟩, List.mem_ofFn.mpr ⟨j, rfl⟩⟩
@@ -71,13 +71,7 @@ private def checkedShapeSlot
   let code := v.rowCodeLabel_eq s a w.val K i
   let tag := congrArg (fun ι => (((shift).mesh.cells K).degree ι).1.toNat) code
   let polynomial := rowShapePolynomial_at s a v w K i j
-  testShape_of_links j polynomial (degree.trans tag).symm pass
-
-theorem InputLayout.rowShapeChecks_of_native
-    (rows : RowConditions (I).D (I).R A)
-    (cell : CellCalculusConditions (I).D (I).R) : TestShapeChecks A := by
-  intro K i j
-  exact checkedShapeSlot s a v w rows cell K i j
+  exact testShape_of_links j polynomial (degree.trans tag).symm pass
 
 end
 end AlpogeBuckmaster.Translation.InstanceData.Reduction.Native

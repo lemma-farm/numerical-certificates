@@ -6,7 +6,6 @@ namespace AlpogeBuckmaster.Translation.AssemblyCellBlocks.Packed
 open NumericalCertificates ComplexNode TreeCandidate.Program CellPolynomials AssemblyElimination Matrix
 open Breakdown.CertCell CellCalculus CellCalculusRecord Assembly
 open private matrixEta from Translation.AssemblyGammaNativeResiduals
-open private mesh_band_cast from Translation.AssemblyEliminationScalarProgram
 noncomputable section
 
 set_option allowUnsafeReducibility true in

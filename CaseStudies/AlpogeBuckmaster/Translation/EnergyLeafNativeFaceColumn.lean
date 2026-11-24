@@ -6,7 +6,6 @@ namespace AlpogeBuckmaster.Translation.EnergyLeaf.FaceRows
 open NumericalCertificates RealNode
 open Breakdown.CellCert.CellAnalysis Breakdown.CellCert.CellFormula
 open CellCalculusLayout (sideCount sideTag cornerCount cornerTag)
-open private datum_eq from Translation.CellCalculusRecordCore
 noncomputable section
 
 abbrev TestSource (P : TensorTy) := Fin 4 → (d : ℕ) → TensorMap [P] [Vec (d+1)]

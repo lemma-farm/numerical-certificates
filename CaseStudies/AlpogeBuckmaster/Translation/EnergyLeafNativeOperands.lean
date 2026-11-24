@@ -20,7 +20,7 @@ open TensorMap (pipeMaps_eval)
 open Classical
 open private scalarAt_read from Translation.AdjointDefectScalars
 open private selectedRow selectedRow_eval from Translation.CellReductionCreditNativeDatum
-open private skeletonRow datum_eq from Translation.CellCalculusRecordCore
+open private skeletonRow from Translation.CellCalculusRecordCore
 noncomputable section
 
 set_option synthInstance.maxHeartbeats 130000
@@ -61,7 +61,8 @@ theorem basisRowMap_eval (source : TensorMap [P] [BasisCoefficients count]) (j :
   rw [← Fin.sum_univ_eq_sum_range (fun i => basisCoefficient (project source w) j.val i * x^i)]
   apply Finset.sum_congr rfl
   intro i _
-  rw [basisCoefficient, dite_eq_left ⟨j.isLt, i.isLt.trans_le (Nat.succ_le_of_lt j.isLt)⟩] <;> rfl
+  rw [basisCoefficient, dite_eq_left ⟨j.isLt, i.isLt.trans_le (Nat.succ_le_of_lt j.isLt)⟩]
+  rfl
 
 private def selectedFloor (l : FiniteLayout P s k) (K : Fin n)
     (ι : (s.mesh.cells K).resolved) (i : Fin 5) : RealMap P :=

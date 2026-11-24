@@ -7,7 +7,7 @@ open NumericalCertificates RealNode
 open Breakdown.CertCell Assembly CellCalculus
 open CellReductionCredit (ScalarMap scalarAt constant constant_eval)
 open CellReductionPivot (Arithmetic binary binary_eval)
-open private marginTable memberMargin groupCoverMargin from Translation.AssemblyRowFunctionalBudgets
+open private marginTable memberMargin from Translation.AssemblyRowFunctionalBudgets
 noncomputable section
 
 local infixl:65 " +ₘ " => binary Arithmetic.add
