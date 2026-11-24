@@ -1,4 +1,5 @@
 import Translation.TreeRowNativeReplayProgram
+import Translation.NativeRowConditionsGiven
 import Translation.TreeRowNativeBasicInstalled
 import Translation.TreeRowNativeDerivedInstalled
 import Translation.TreeRowNativeFluxPlan
@@ -10,6 +11,7 @@ open NumericalCertificates Breakdown.CertCell CellCalculus Assembly
 open Breakdown.CellCert.CellCoordinates (keyOf)
 open TreeCandidate.Program TreeCandidate.Static
 open CellCalculusRecord (FiniteLayout NativePivotBases)
+open private axis_eq from Translation.CellCalculusLayout
 noncomputable section
 set_option hygiene false
 set_option maxRecDepth 2400
@@ -36,13 +38,14 @@ local notation "W" => TreeRowConditions.decodeRows _ raw (z.decode w.val D same 
 /-- Every installed row reason replays against the same tree and cell datum
 that the input decoder reads. -/
 theorem Plan.accounted_of_witness
-    (valid : IsCellModeLayouts (D₀).azimuthOrder (D₀).mesh K ((R₀).layouts K))
+    (cell : CellCalculusConditions D₀ R₀)
     (mesh : IsCellMesh (l.toLayout.mesh w.val))
     (axis : ((l.toLayout.mesh w.val).box J).r₁ = 0 ↔ (shift.mesh.cells J).axis = true)
     (basisPass : IncludedAt w.val (l.toLayout.pivotBasisCertificate basis).premise
       (l.toLayout.pivotBasisCertificate basis).conclusion)
     (gw : (g.withDictionary tree).witness) (gwVal : gw.val = w.val) :
     (W).Accounted K b := by
+  have valid := cell.layouts_valid K
   have passed := Plan.reasonPassed idCell tree m basis data w J d
   let part := Plan.reasonPartPass idCell tree m basis data w
   let columns := q.columnMap l idCell
@@ -84,6 +87,24 @@ theorem Plan.accounted_of_witness
   | unused tag =>
     exact finish (unusedReasonChecks z q idCell tree m w.val D same K b part rfl tag
       (by simpa only [h, ReasonReplayData.regions, columns] using! passed))
+
+/-- Use the checked row-shift geometry for every datum of the same row plan. -/
+theorem Plan.accountedRows_of_witness
+    (row : (RowShift.certificate shift).witness)
+    (rowData : row.val = l.toLayout.rowData w.val)
+    (cell : CellCalculusConditions D₀ R₀) (mesh : IsCellMesh D.mesh)
+    (basisPass : IncludedAt w.val (l.toLayout.pivotBasisCertificate basis).premise
+      (l.toLayout.pivotBasisCertificate basis).conclusion)
+    (gw : (g.withDictionary tree).witness) (gwVal : gw.val = w.val) :
+    TreeRowConditions.DecodedReasons (D := D₀) (R := R₀) (p.realize w.val D same keys)
+      raw (z.decode w.val D same m w.val keys raw) := by
+  intro K b
+  have validMesh : IsCellMesh (l.toLayout.mesh w.val) := same.symm ▸ mesh
+  let i := nativeCell l w.val D same K
+  let atAxis (u : Tensor (RowShift.Data shift)) := ((CellCalculusLayout.mesh shift u).box i).r₁ = 0
+  have axis : ((l.toLayout.mesh w.val).box i).r₁ = 0 ↔ (shift.mesh.cells i).axis = true :=
+    (Iff.of_eq (congrArg atAxis rowData.symm)).trans (axis_eq shift row i)
+  exact Plan.accounted_of_witness tree m basis data w D same K b cell validMesh axis basisPass gw gwVal
 
 end
 end AlpogeBuckmaster.Translation.TreeRowNative
