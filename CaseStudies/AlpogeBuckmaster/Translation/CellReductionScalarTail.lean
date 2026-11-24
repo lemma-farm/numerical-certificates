@@ -3,6 +3,7 @@ import Translation.CellReductionJoin
 import Translation.InstanceScalarsProjection
 import Translation.ReductionDefectPairing
 import Translation.ReductionDefectEnergyView
+import Translation.ReductionDefectRowsPacked
 
 namespace AlpogeBuckmaster.Translation.CellReduction.ScalarTail
 open NumericalCertificates RealNode ComplexNode Breakdown
@@ -96,8 +97,33 @@ def parentWitness : parent.witness :=
 def rowsWitness : (RowsCertificate s degree terms).witness :=
   lastWitness _ _ _ _ (firstWitness _ _ _ _ v)
 
-def stiffWitness : (ReductionScalarsStiff.certificate s.base).witness :=
+def stiffOnlyWitness : (stiffOnly s.base).witness :=
   lastWitness _ _ _ _ v
+
+attribute [local irreducible] Region.Mem ReductionScalars.certificate
+
+set_option maxHeartbeats 800000 in
+def stiffWitness : (ReductionScalarsStiff.certificate s.base).witness := by
+  let rows := rowsWitness s input blocks parent v
+  let stiff := stiffOnlyWitness s input blocks parent v
+  let program := ReductionDefectEnergy.defectProgram s.base
+  let packed := ReductionDefectRowsPacked.parentWitness s.base program degree terms
+    (ReductionDefectRowsPacked.nativeLayout s.base program) rows
+  let scalar := ReductionDefectPairing.scalarWitness s.base program degree packed
+  refine ⟨stiff.val, ?_⟩
+  intro xs pre
+  have same : scalar.val = stiff.val := by
+    change ReductionScalarBudgets.baseData s.base
+      (ReductionDefectEnergy.baseData s.base
+        (AppendBlock.baseData (ReductionActuatorPairing.blockWidth s.base degree)
+          (AppendBlock.baseData
+            (DefectRowsPacked.width (ReductionDefectRowsPacked.rowCount s.base) terms)
+            (PotentialEntry.read (rowsInput s input blocks) v.val)))) =
+      PotentialEntry.read (scalarInput s input) v.val
+    rw [rows_base, pairing_base, energy_base, budget_base, scalar_read]
+  let b := ReductionScalars.certificate s.base
+  have base : b.conclusion.Mem stiff.val xs := same ▸ scalar.property xs (same.symm ▸ pre)
+  exact (Region.inter_mem _ _ _ _).2 ⟨base, stiff.property xs pre⟩
 
 end
 

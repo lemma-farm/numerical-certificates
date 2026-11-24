@@ -52,11 +52,16 @@ def withRows (s : Layout n width c e m) (input : TensorMap [P] [InstanceScalars.
     (blocks : Blocks s P degree terms) (parent : Certificate P T) :=
   join (identityView P) (rowsInput s input blocks) parent (RowsCertificate s degree terms)
 
+def stiffOnly (s : ReductionAdjoint.Layout n) :
+    Certificate (ReductionScalars.Data s) (ReductionScalars.Tests s) :=
+  ⟨(ReductionScalars.certificate s).premise,
+    ReductionStiffOffset.check s.base.base (ReductionScalarsStiff.reductionInput s)⟩
+
 /-- The defect, normalized row, actuator pairing and stiff residuals read the
 same scalar prefix. Tagged tests retain the original parent's query domain. -/
 def certificate (s : Layout n width c e m) (input : TensorMap [P] [InstanceScalars.Data s])
     (blocks : Blocks s P degree terms) (parent : Certificate P T) :=
   join (identityView P) (scalarInput s input) (withRows s input blocks parent)
-    (ReductionScalarsStiff.certificate s.base)
+    (stiffOnly s.base)
 
 end AlpogeBuckmaster.Translation.CellReduction.ScalarTail

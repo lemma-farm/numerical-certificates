@@ -33,7 +33,7 @@ def cellPass : z.certificate.witness :=
 
 theorem cellPass_val : (cellPass blocks src z w).val = w.val := rfl
 
-attribute [local irreducible] ReductionScalarsStiff.certificate ReductionDefectRowsPacked.nativeCertificate join
+attribute [local irreducible] ScalarTail.stiffOnly ReductionDefectRowsPacked.nativeCertificate join
 
 /-- Reuse the row and stiffness tests while projecting a larger passing
 parent to its offset prefix. The underlying tensor and the three tested views
@@ -44,9 +44,9 @@ private theorem offsetTailIncluded (s : Layout n width c e m) (input : TensorMap
     (pass : IncludedAt v.val b.premise b.conclusion) :
     IncludedAt v.val (ScalarTail.certificate s input blocks b).premise (ScalarTail.certificate s input blocks b).conclusion := by
   let rows := ScalarTail.rowsWitness s input blocks a v
-  let stiff := ScalarTail.stiffWitness s input blocks a v
+  let stiff := ScalarTail.stiffOnlyWitness s input blocks a v
   refine (join_included_iff (identityView P) (ScalarTail.scalarInput s input) (ScalarTail.withRows s input blocks b)
-    (ReductionScalarsStiff.certificate s.base) v.val).2 ⟨?_,stiff.property⟩
+    (ScalarTail.stiffOnly s.base) v.val).2 ⟨?_,stiff.property⟩
   exact (join_included_iff (identityView P) (ScalarTail.rowsInput s input blocks) b (ScalarTail.RowsCertificate s degree terms) v.val).2 ⟨pass,rows.property⟩
 
 attribute [local irreducible] ScalarTail.certificate withOffset CellLayout.certificate
