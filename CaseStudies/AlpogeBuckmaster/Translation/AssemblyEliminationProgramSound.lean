@@ -1,4 +1,4 @@
-import Translation.AssemblyEliminationWeightProgram
+import Translation.AssemblyEliminationScalarProgram
 
 namespace AlpogeBuckmaster.Translation.AssemblyCellBlocks.Packed
 open NumericalCertificates RealNode ComplexNode TreeCandidate.Program Matrix
@@ -100,25 +100,6 @@ theorem ComputedFormTests.checked {t : EliminationTables K B} (forms : ComputedF
     simp only [zeroErrorTable, zero, zero_div, sub_zero, Complex.ofReal_one, one_mul] at pass
     simp only [Pi.smul_apply, Finset.sum_apply, smul_eq_mul, Pi.zero_apply]
     exact pass
-
-theorem CellPlan.eliminationChecks_of_static {shift : RowShift.Layout n} (l : FiniteLayout P shift k)
-    (D : CellLayerData k C e m) (p : CellPlan n) (v : p.Inputs P l.rowCount k) (order : ℕ)
-    (factor inverse : ∀ K : Fin n, Values P (CMat (p.rows K) (p.rows K)))
-    (w : (p.staticEliminationCertificate v shift.mesh order factor inverse).witness)
-    (same : l.toLayout.mesh w.val = D.mesh) (order_eq : D.azimuthOrder = order)
-    {T : TreeEntry (l.withCharges w.val D same) (l.decodeWithPins w.val D same)}
-    (s : Seeds (l.withCharges w.val D same) (l.decodeWithPins w.val D same) T)
-    {rangeWidth treeRows : Fin D.mesh.count → ℕ} {total treeWidth nulls : ℕ}
-    (columns : ∀ K, RangeColumn T K ≃ Fin (rangeWidth K))
-    (tree : SignedTree.LeafLayout T treeRows total treeWidth nulls)
-    (raw : SignedTree.LeafTables (l.decodeWithPins w.val D same) treeRows total treeWidth nulls)
-    (energy : ∀ K, CellEnergyTables (l.withCharges w.val D same) K)
-    (forms : ∀ K, ComputedFormTests (eliminationTable (p.axes l w.val D same)
-      (v.blockTables l w.val D same) s columns tree raw energy K)) :
-    EliminationChecks (p.axes l w.val D same) (v.blockTables l w.val D same) s columns tree raw energy := by
-  have facts K := p.staticElimination_of_witness l D v order factor inverse w same order_eq K
-  exact ⟨fun K => (facts K).1, fun K =>
-    (forms K).checked (facts K).2.1 (facts K).2.2.1 (facts K).2.2.2⟩
 
 end
 end AlpogeBuckmaster.Translation.AssemblyCellBlocks.Packed

@@ -1,6 +1,6 @@
 import Translation.CellReductionNativePivotData
 import Translation.CellReductionPivotMetadata
-import Translation.CellReductionPivotBlock
+import Translation.CellCalculusRecordParams
 import Translation.CellBasis
 
 namespace AlpogeBuckmaster.Translation.CellCalculusRecord

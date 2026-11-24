@@ -8,7 +8,8 @@ open Breakdown.CertCell CellCalculus Assembly
 open AssemblyElimination
 open AssemblyPotential (restrictedGramCertificate restrictedGramCertificate_sound)
 open CellReduction (SharedRows)
-open private gramArgs gramArgs_eval from Translation.AssemblyPotentialNativeGram
+open private gramArgs from Translation.AssemblyPotentialNativeMomentKernel
+open private gramArgs_eval from Translation.AssemblyPotentialNativeGram
 open private matrixEntries from Translation.AssemblyGammaNativeResiduals
 noncomputable section
 variable {vars rows cols degree : Fin n → ℕ}

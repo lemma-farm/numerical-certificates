@@ -1,6 +1,5 @@
 import Translation.CellReductionInstalledModelAgreement
 import Translation.CellReductionConditions
-import Translation.CellCalculusRecordPrior
 import Translation.CellModelSplitReductionBase
 import Translation.InstanceDataReductionPeriod
 
