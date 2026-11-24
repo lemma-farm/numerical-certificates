@@ -4,8 +4,8 @@ import Translation.AssemblyEntryChecksNative
 namespace AlpogeBuckmaster.Translation.AssemblyRows.NativeBand
 
 open NumericalCertificates
-open TreeCandidate.Program (read tests witness_mem)
-open AssemblyEntryChecksNative (vanish vanish_sound Queries)
+open TreeCandidate.Program (read)
+open AssemblyEntryChecksNative (vanish Queries)
 open AssemblyElimination (BandFields)
 open Breakdown.CertCell Breakdown.CertCell.Assembly
 
@@ -76,29 +76,6 @@ def bandRegionsFor (rows : Fin n → ℕ) (band : Fin n → Finset (ℤ × ℤ))
     (List.finRange (rows K)).flatMap fun i =>
       (band K).attach.toList.flatMap fun ι =>
         (List.finRange 12).map fun j => vanish (residual K i ι j)
-
-/-- The finite certificate checks every decoded band slot on its original coefficient tables. -/
-def SlotViews.regions {A : AssemblyEntry D R} {degree bandDegree : Fin D.mesh.count → ℕ}
-    (v : SlotViews A P degree bandDegree) : List (Region P Queries) :=
-  bandRegionsFor (fun K => (A.blocks K).rowCount) D.mesh.band
-    (fun K => max (bandDegree K) (degree K+degree K)) v.residual
-
-theorem bandCrossChecks_of_witness {A : AssemblyEntry D R} {degree bandDegree : Fin D.mesh.count → ℕ}
-    (v : SlotViews A P degree bandDegree)
-    (w : (TreeCandidate.Program.certificate v.regions).witness)
-    {bounds : CrossDegreeBounds A degree}
-    {fields : ∀ K, BandFields (CellVars D R K) (A.blocks K).rowCount (bandDegree K)}
-    (linked : v.Linked w.val bounds fields) : BandCrossChecks bounds fields := by
-  apply bandCrossChecks_of_slots linked
-  intro K i ι j
-  apply vanish_sound _ w.val
-  have mem : vanish (v.residual K i ι j) ∈ v.regions := by
-    unfold SlotViews.regions bandRegionsFor
-    apply List.mem_flatMap.mpr ⟨K, List.mem_finRange K, ?_⟩
-    apply List.mem_flatMap.mpr ⟨i, List.mem_finRange i, ?_⟩
-    apply List.mem_flatMap.mpr ⟨ι, by simp, ?_⟩
-    exact List.mem_map_of_mem (List.mem_finRange j)
-  exact fun ε hε => witness_mem _ w _ mem (fun _ : Fin 0 => 0) ε hε
 
 end
 end AlpogeBuckmaster.Translation.AssemblyRows.NativeBand

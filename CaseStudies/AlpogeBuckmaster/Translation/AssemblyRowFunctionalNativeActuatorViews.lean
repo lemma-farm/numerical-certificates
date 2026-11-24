@@ -66,41 +66,5 @@ def PackedRowEnvelopeViews.decode (views : PackedRowEnvelopeViews p P k degree)
     RowEnvelopeViews A degree P := fun K ι i =>
   views.lookup (K.cast (congrArg CellMesh.count same).symm) ι.val i
 
-theorem PackedRowEnvelopeViews.coef_of_mem (views : PackedRowEnvelopeViews p P k degree)
-    (l : FiniteLayout P shift k) (w : Tensor P) (D : CellLayerData k C e m)
-    (same : l.toLayout.mesh w = D.mesh)
-    (A : AssemblyEntry (l.withCharges w D same) (l.decodeWithPins w D same))
-    (K : Fin D.mesh.count) (ι : (A.blocks K).actuatorRows) (i : Fin k) (r z : Fin (degree+1))
-    (h : ι.val ∈ p.modes (K.cast (congrArg CellMesh.count same).symm)) :
-    (rowEnvelopePoly (views.decode l w D same A) w K ι i).coef r z =
-      ((views (K.cast (congrArg CellMesh.count same).symm)).eval (.cons w .nil)).get .here
-        (rowEnvelopeCoordinate (p.modeIndex (K.cast (congrArg CellMesh.count same).symm) ⟨ι.val,h⟩) i r z) := by
-  change (((views.decode l w D same A) K ι i).eval (.cons w .nil)).get .here (pairCoord r z) = _
-  let q : Fin n := K.cast (congrArg CellMesh.count same).symm
-  have hq : ι.val ∈ p.modes q := h
-  have view : (views.decode l w D same A) K ι i =
-      (views q).pipeMaps (gatherRowEnvelope (p.modeIndex q ⟨ι.val,hq⟩) i degree) :=
-    dite_eq_left hq
-  change (((views.decode l w D same A) K ι i).eval (.cons w .nil)).get .here (pairCoord r z) =
-    ((views q).eval (.cons w .nil)).get .here (rowEnvelopeCoordinate (p.modeIndex q ⟨ι.val,hq⟩) i r z)
-  rw [view, TensorMap.pipeMaps_eval]
-  generalize (views q).eval (.cons w .nil) = u
-  cases u with | cons x tail => cases tail; exact gatherRowEnvelope_at _ _ _ _ _ _
-
-theorem PackedRowEnvelopeViews.coef_of_not_mem (views : PackedRowEnvelopeViews p P k degree)
-    (l : FiniteLayout P shift k) (w : Tensor P) (D : CellLayerData k C e m)
-    (same : l.toLayout.mesh w = D.mesh)
-    (A : AssemblyEntry (l.withCharges w D same) (l.decodeWithPins w D same))
-    (K : Fin D.mesh.count) (ι : (A.blocks K).actuatorRows) (i : Fin k) (r z : Fin (degree+1))
-    (h : ι.val ∉ p.modes (K.cast (congrArg CellMesh.count same).symm)) :
-    (rowEnvelopePoly (views.decode l w D same A) w K ι i).coef r z = 0 := by
-  change (((views.decode l w D same A) K ι i).eval (.cons w .nil)).get .here (pairCoord r z) = _
-  let q : Fin n := K.cast (congrArg CellMesh.count same).symm
-  have hq : ι.val ∉ p.modes q := h
-  have view : (views.decode l w D same A) K ι i = zeroRowEnvelope P degree :=
-    dite_eq_right hq
-  rw [view]
-  rfl
-
 end
 end AlpogeBuckmaster.Translation.AssemblyCellBlocks.Packed

@@ -141,46 +141,5 @@ def RowProjectionViews.inverseMapFor {p : CellPlan n} (v : RowProjectionViews p 
     TensorMap [P] [CMat (powerCount d) (powerCount d)] :=
   (v.inverse K).pipeMaps (inverseSlice _ _ d (p.modeIndex K ι) (if strain then 0 else 1))
 
-variable {D : CellLayerData k C e m} {shift : RowShift.Layout n} {p : CellPlan n}
-variable {l : FiniteLayout P shift k} {w : Tensor P} {same : l.toLayout.mesh w = D.mesh}
-local notation "Q" => l.withCharges w D same
-local notation "R" => l.decodeWithPins w D same
-local notation "L" => p.axes l w D same
-
-theorem RowProjectionViews.lowMapFor_eq (v : RowProjectionViews p P) (W : Tables L)
-    (actuator : Fin (Q).mesh.count → ℕ → ℝ → Breakdown.Space → Breakdown.Space)
-    (K : Fin (Q).mesh.count) (i : Fin ((L).cell K).rows) (ι : (Q).mesh.resolved K)
-    (j : Fin 12) (hi : ι.val ∈ ((L).cell K).modes) :
-    let K' := K.cast (congrArg CellMesh.count same).symm
-    let d := projectedDegree (R) K ι.val (decide (j.val < 9))
-    ProjectionProgram.readLow (read (v.lowMapFor K' ⟨ι.val,hi⟩ i j d) w) =
-      (v.tables l w same W actuator).low K i ι j := by
-  intro K' d
-  funext u
-  unfold RowProjectionViews.lowMapFor ProjectionProgram.readLow
-  rw [read_pipeMaps]
-  erw [lowSlice_at]
-  change _ = ((L).cell K).lookup
-    (fun m => AssemblyCellBlocks.Packed.readLow (read (v.low K') w) m i j u) ι.val
-  rw [CellAxes.lookup_of_mem _ _ _ hi]
-  rfl
-
-theorem RowProjectionViews.inverseMapFor_eq (v : RowProjectionViews p P) (W : Tables L)
-    (actuator : Fin (Q).mesh.count → ℕ → ℝ → Breakdown.Space → Breakdown.Space)
-    (K : Fin (Q).mesh.count) (ι : (Q).mesh.resolved K) (strain : Bool)
-    (hi : ι.val ∈ ((L).cell K).modes) :
-    let K' := K.cast (congrArg CellMesh.count same).symm
-    let d := projectedDegree (R) K ι.val strain
-    readInverse (d := d) (read (v.inverseMapFor K' ⟨ι.val,hi⟩ strain d) w) =
-      (v.tables l w same W actuator).inverse K ι strain := by
-  intro K' d
-  ext u v'
-  unfold RowProjectionViews.inverseMapFor readInverse
-  rw [read_pipeMaps, inverseSlice_at, Equiv.symm_apply_apply, Equiv.symm_apply_apply]
-  change _ = ((L).cell K).lookup
-    (fun m => AssemblyCellBlocks.Packed.readSquare (read (v.inverse K') w) m (if strain then 0 else 1) u v') ι.val
-  rw [CellAxes.lookup_of_mem _ _ _ hi]
-  rfl
-
 end
 end AlpogeBuckmaster.Translation.AssemblyCellBlocks.Packed

@@ -75,7 +75,6 @@ local notation "R₀" => (L₀).decodeWithPins value D₀ same
 local notation "common" => v.nativeRange s a value q
 local notation "columns" => AssemblyGamma.nativeRangeColumns v.tree v.treeInput value D₀ same
   (v.keyValues s a value)
-local notation "axes" => v.cellPlan.axes L₀ value D₀ same
 local notation "E" => (L₀).energyTables radial height value D₀ same
 local notation "keys" => v.keyValues s a value
 local notation "plan" => v.tree.realize value D₀ same keys

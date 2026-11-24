@@ -125,30 +125,5 @@ theorem tests_valid_of_shape {A : AssemblyEntry D R}
   tests_valid_of_polyShape inst rows cell fun K i a =>
     physical_shape_of_test _ _ _ _ (shape K i a)
 
-/-- Mask the same coefficients after zero extension to the input layout's common degree. -/
-def paddedTestShapeTable {degree : ℕ} (P : CellPoly) (radial vertical : ℕ) (h : P.deg ≤ degree) :
-    Tensor (CMat (degree + 1) (degree + 1)) :=
-  testShapeTable (AssemblyElimination.ofCoeff (crossPad P h)) radial vertical
-
-def PaddedTestShapeChecks (A : AssemblyEntry D R) (degree : Fin D.mesh.count → ℕ)
-    (bound : ∀ K i (a : Fin 3), (rowTestPoly D K (A.blocks K) i a).deg ≤ degree K) : Prop :=
-  ∀ K i (a : Fin 3), TreeGauge.EntriesVanish
-    (paddedTestShapeTable (rowTestPoly D K (A.blocks K) i a)
-      (if a = 2 then rowSideDegree A K i - 1 else rowSideDegree A K i)
-      (if a = 0 then rowSideDegree A K i - 1 else rowSideDegree A K i)
-      (bound K i a))
-
-theorem tests_valid_of_paddedShape {A : AssemblyEntry D R} {degree : Fin D.mesh.count → ℕ}
-    (inst : Instance.IsRowInstance D τ) (rows : RowConditions D R A)
-    (cell : CellCalculusConditions D R)
-    {bound : ∀ K i (a : Fin 3), (rowTestPoly D K (A.blocks K) i a).deg ≤ degree K}
-    (shape : PaddedTestShapeChecks A degree bound) : NativeTestGeometry A := by
-  apply tests_valid_of_polyShape inst rows cell
-  intro K i a
-  let P := rowTestPoly D K (A.blocks K) i a
-  obtain ⟨coef, eq⟩ := physical_shape_of_test
-    (AssemblyElimination.ofCoeff (crossPad P (bound K i a))) (D.mesh.box K) _ _ (shape K i a)
-  exact ⟨coef, fun p => (crossPad_eval _ p P (bound K i a)).symm.trans (eq p)⟩
-
 end
 end AlpogeBuckmaster.Translation.AssemblyRows

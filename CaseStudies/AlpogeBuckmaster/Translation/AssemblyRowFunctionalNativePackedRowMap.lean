@@ -1,4 +1,4 @@
-import Translation.AssemblyRowFunctionalNativeReplay
+import Translation.AssemblyRowMapQuadrature
 import Translation.AssemblyRowFunctionalNativeRowMap
 import Translation.AssemblyEntryChecksNativeBlockMaps
 
@@ -24,31 +24,6 @@ def packedRowMapCheck (K : Fin D.mesh.count)
     (exactRow : Values P (CMat (L.cell K).rows (L.cell K).vars))
     (range : Values P (CMat (L.cell K).vars (rangeWidth K))) :=
   RowMapProgram.check (AssemblyEntryChecksNative.rowMapView L block K) exactRow range
-
-theorem packedRowMapCheck_sound (K : Fin D.mesh.count)
-    (exactRow : Values P (CMat (L.cell K).rows (L.cell K).vars))
-    (range : Values P (CMat (L.cell K).vars (rangeWidth K)))
-    (rowEval : read exactRow w = fun o =>
-      finiteRowFunctionalMatrix (gatheredCrossBounds A) basis K (o 0) ((L.var K).symm (o 1)))
-    (rangeEval : read range w = fun o =>
-      rowRangeMatrixWithHead s.rows K (finiteHeadUnit K) ((L.var K).symm (o 0))
-        ((column K).symm (o 1)))
-    (pass : ∀ ε > 0, (packedRowMapCheck L block K exactRow range).Mem w (tests (fun _ : Fin 0 => 0) ε)) :
-    TreeGauge.EntriesVanish (nativeRowMapResidual L W s basis column K) := by
-  have hz := RowMapProgram.check_sound _ exactRow range w pass
-  have raw : read (AssemblyEntryChecksNative.rowMapView L block K) w = (W K).rowMap := by
-    rw [AssemblyEntryChecksNative.rowMapView_eval L block codes s w K]
-    funext o
-    let i : Fin (L.cell K).rows := o 0
-    let j : Fin (L.cell K).vars := o 1
-    change (W K).rowMap (pairCoord i (L.var K ((L.var K).symm j))) = _
-    have eta : pairCoord i j = o := by
-      funext t
-      exact Fin.cases rfl (fun t => Fin.cases rfl (fun t => t.elim0) t) t
-    exact congrArg (fun x : Fin (L.cell K).vars => (W K).rowMap (pairCoord i x))
-      ((L.var K).apply_symm_apply j) |>.trans (congrArg (W K).rowMap eta)
-  rw [raw, rowEval, rangeEval] at hz
-  exact hz
 
 set_option maxHeartbeats 850000 in
 /-- The static compiler may choose any common coefficient degree large enough
