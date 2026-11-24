@@ -117,9 +117,6 @@ def offsetOfScalarChecks (w : (withScalarChecks s extra blocks programs reps sec
   ScalarTail.parentWitness s (instanceInput s extra) blocks (withOffset s extra programs reps secants src shells offset)
     (scalarTailWitness s extra blocks programs reps secants src shells offset w)
 
-theorem offsetOfScalarChecks_value (w : (withScalarChecks s extra blocks programs reps secants src shells offset).witness) :
-    (offsetOfScalarChecks s extra blocks programs reps secants src shells offset w).val = w.val := rfl
-
 def instanceOfScalarChecks (w : (withScalarChecks s extra blocks programs reps secants src shells offset).witness) : (InstanceScalars.certificate s).witness :=
   instanceWitness (cellsOfEnclosure s extra programs reps secants
     (enclosureOfOffset s extra programs reps secants src shells offset

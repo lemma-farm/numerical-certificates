@@ -99,15 +99,6 @@ def rowsWitness : (RowsCertificate s degree terms).witness :=
 def stiffWitness : (ReductionScalarsStiff.certificate s.base).witness :=
   lastWitness _ _ _ _ v
 
-theorem parentWitness_value : (parentWitness s input blocks parent v).val = v.val := rfl
-
-theorem rowsWitness_value :
-    (rowsWitness s input blocks parent v).val = PotentialEntry.read (rowsInput s input blocks) v.val := rfl
-
-theorem stiffWitness_value :
-    (stiffWitness s input blocks parent v).val = InstanceScalars.projectedData s (PotentialEntry.read input v.val) :=
-  scalar_read s input v.val
-
 end
 
 end
