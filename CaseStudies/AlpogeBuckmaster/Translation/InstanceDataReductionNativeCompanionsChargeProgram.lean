@@ -1,6 +1,7 @@
 import Translation.CellReductionChargeCertificate
 import Translation.CellReductionJoin
-import Translation.InstanceDataReductionNativeInputs
+import Translation.InstanceDataReductionNative
+import Translation.CellCalculusRecordReductionPreserve
 
 namespace AlpogeBuckmaster.Translation.InstanceData.Reduction.Native
 open NumericalCertificates Breakdown Breakdown.CertCell
