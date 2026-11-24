@@ -140,26 +140,6 @@ theorem nativeWeightFactorWidth_eq {s : RowShift.Layout n} (l : FiniteLayout P s
       ∑ K, rank K * p.rows K := by
   exact (finCongr (congrArg CellMesh.count same).symm).sum_comp (fun K => rank K * p.rows K)
 
-theorem nativeWeightFactorOffset_eq {s : RowShift.Layout n} (l : FiniteLayout P s k) (w : Tensor P)
-    (D : CellLayerData k C e m) (same : l.toLayout.mesh w = D.mesh)
-    (p : CellPlan n) (rank : Fin n → ℕ) (K : Fin D.mesh.count) :
-    let e := finCongr (congrArg CellMesh.count same).symm
-    (∑ i ∈ Finset.Iio K, rank (e i) * p.rows (e i)) =
-      ∑ i ∈ Finset.Iio (e K), rank i * p.rows i := by
-  intro e
-  apply Finset.sum_bij (fun i _ => e i)
-  · intro i hi
-    simp only [Finset.mem_Iio, Fin.lt_def] at hi ⊢
-    exact hi
-  · intro i _ j _ eq
-    exact e.injective eq
-  · intro i hi
-    refine ⟨e.symm i, ?_, e.apply_symm_apply i⟩
-    simp only [Finset.mem_Iio, Fin.lt_def] at hi ⊢
-    exact hi
-  · intro i _
-    rfl
-
 theorem finiteEnumeration_cast {α β : Type} [a : Fintype α] [b : Fintype β]
     (h : α = β) (i : Fin (Fintype.card α)) :
     Equiv.cast h ((Fintype.equivFin α).symm i) =
@@ -168,47 +148,6 @@ theorem finiteEnumeration_cast {α β : Type} [a : Fintype α] [b : Fintype β]
   have same : a = b := Subsingleton.elim _ _
   cases same
   rfl
-
-/-- Runtime and native label orders enumerate the same static mesh labels. -/
-theorem nativeLabelOrder_eq {M N : CellMesh} (same : M = N) (K : Fin N.count)
-    (f : ∀ M : CellMesh, Fin M.count → Finset (ℤ × ℤ))
-    (i : Fin (Fintype.card (f N K : Type))) :
-    let J := K.cast (congrArg CellMesh.count same).symm
-    let e := Equiv.cast (congrArg (fun x : Finset (ℤ × ℤ) => (x : Type)) (cellLabels_eq same K f))
-    ((Fintype.equivFin (f M J : Type)).symm (i.cast (Fintype.card_congr e))).val =
-      ((Fintype.equivFin (f N K : Type)).symm i).val := by
-  subst N
-  rfl
-
-private theorem testedAddress_cast_labels (u v : Finset (ℤ × ℤ)) (eq : u = v)
-    (c d : (ℤ × ℤ) → ℕ) (h : ∀ ι, c ι = d ι)
-    (t : Σ i : u, Fin (c i.1)) :
-    let v := Equiv.cast (testedTypeOfLabels_eq u v eq c d h) t
-    (v.1.1, v.2.val) = (t.1.1, t.2.val) := by
-  subst v
-  have counts : c = d := funext h
-  subst d
-  rfl
-
-/-- The ownership check's expected keys are indexed by the native row tests. -/
-theorem nativeTestAddress_eq {s : RowShift.Layout n} (l : FiniteLayout P s k) (w : Tensor P)
-    (D : CellLayerData k C e m) (same : l.toLayout.mesh w = D.mesh) (K : Fin D.mesh.count)
-    (h : ∀ ι, D.rows.testCount K ι =
-      (((RowFamily.findBlock s.rows (K.cast (congrArg CellMesh.count same).symm) ι).map
-        fun i => (RowFamily.block s.rows i).tests).getD 0))
-    (i : Fin (Fintype.card (TestedIndex D K))) :
-    let J : Fin n := K.cast (congrArg CellMesh.count same).symm
-    let j := (Fintype.equivFin (NativeTested s J)).symm (i.cast (tested_card l w D same K h))
-    (j.1.1, j.2.val) = testedAddress ((Fintype.equivFin (TestedIndex D K)).symm i) := by
-  intro J j
-  have e := finiteEnumeration_cast (testedType_eq l w D same K h) i
-  let t := (Fintype.equivFin (TestedIndex D K)).symm i
-  change Equiv.cast (testedType_eq l w D same K h) t = j at e
-  have address : (let y := Equiv.cast (testedType_eq l w D same K h) t
-      (y.1.1,y.2.val)) = testedAddress t :=
-    testedAddress_cast_labels _ _ (cellLabels_eq same K CellMesh.tested) _ _ h t
-  dsimp only at address
-  rwa [e] at address
 
 end
 end AlpogeBuckmaster.Translation.AssemblyEntryChecksNative

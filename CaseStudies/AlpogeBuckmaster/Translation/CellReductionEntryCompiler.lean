@@ -19,7 +19,6 @@ open InstanceData.Reduction.Native
 open CellCalculusRecord (NativePivotBases)
 open CellCalculusRecord.FiniteLayout (basisDegree)
 open EnergyLeaf (BasisCoefficients)
-open WeightEnclosure.Cumulative (SecantLayout)
 open AssemblyCellBlocks.Packed
 open AssemblyRows (staticRowBudgetCertificate rowPiMap)
 open AssemblyRows.NativeProgram (PackedActuatorLayout)
@@ -81,12 +80,12 @@ def reasonPass (w : (l.rowChecks radial height faces).certificate.witness) :
 
 /-- Compile the four entry branches on the same candidate tensor. Additional
 companion programs are the finite row, pairing and potential certificates. -/
-def programs (secants : SecantLayout) (otherCompanions : SharedRows P) : EntryPrograms P where
+def programs (otherCompanions : SharedRows P) : EntryPrograms P where
   companionTests := _
   entryTests := _
   rowTests := _
   eliminationTests := _
-  companions := withCompanionChecks s a v l.farField secants (potentialCompanionRows s a otherCompanions)
+  companions := withCompanionChecks s a v l.farField (potentialCompanionRows s a otherCompanions)
   entries := l.entries
   rows := (l.rowChecks radial height faces).certificate
   elimination := v.eliminationProgram s a l.query radial height

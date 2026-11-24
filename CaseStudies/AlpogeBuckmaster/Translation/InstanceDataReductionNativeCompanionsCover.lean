@@ -48,7 +48,7 @@ private theorem tested_of_mode (L : ModeCoverLabels.Layout e m) (K : Fin n)
   · rfl
 
 attribute [local irreducible] Region.Mem Reduction.certificate withSecantCertificate sharedPrograms
-  withCoverEnclosureChecks withNativeCoverChecks withFarFieldChecks withChargeChecks
+  withNativeCoverChecks withFarFieldChecks withChargeChecks
   ModeCoverNative.decodeOff ModeCoverNative.decodeExterior
 
 set_option maxHeartbeats 2400000 in
@@ -56,18 +56,19 @@ set_option maxRecDepth 4000 in
 /-- Replay the original off-mode, exterior and far-field predicates for the
 covers installed by the native input layout. -/
 theorem InputLayout.covers_of_witness (H : CoverReplay c e m)
-    (w : (withCoverEnclosureChecks s a v f k).witness)
+    (w : (withNativeCoverChecks s a v f).witness)
+    (enclosure : IncludedAt (a.data w.val) (withSecantCertificate s (sharedPrograms s) v.reps k).premise
+      (withSecantCertificate s (sharedPrograms s) v.reps k).conclusion)
     (parentMesh : IsCellMesh (v.inputs s a w.val).D.mesh) :
     CoverConditionsGiven (v.inputs s a w.val) := by
   let x := w.val
-  let A := beforeCoverEnclosureChecks s a v f k w
-  let F := beforeNativeCoverChecks s a v f A
+  let F := beforeNativeCoverChecks s a v f w
   let G := beforeFarFieldChecks s a f F
-  let E := enclosureOfCoverChecks s a v f k w
   let p := sharedPrograms s
+  let E : (withSecantCertificate s p v.reps k).witness := ⟨a.data x, enclosure⟩
   let u := enclosureWitnessOfSecants s p v.reps k E
   let L := v.coverChecks s a
-  let bw := nativeCoverWitness s a v A
+  let bw := nativeCoverWitness s a v w
   let cls := coverClasses s a v
   let B := entries s a v.shells v.offset x
   let N := ReductionNumbers.decode s.base (root s (a.data x)) v.globalError x
@@ -136,7 +137,7 @@ theorem InputLayout.covers_of_witness (H : CoverReplay c e m)
     obtain ⟨ι,hi,rfl⟩ := active
     have wallD := (congrArg CellLayerData.mesh q_eq).symm.trans wall.symm
     rw [decodedMesh_resolved_cast D.mesh (rowLayout s).rowShift.rows.mesh _ countD wallD K] at hi
-    exact offModePass_of_coverWitness s a v A (K.cast countD) _
+    exact offModePass_of_coverWitness s a v w (K.cast countD) _
       (tested_of_mode s v.cover.labels _ ι hi)
   have offPieces (K : Fin Q.mesh.count) (b : v.cover.labels.Bucket) :
       LocalPieces x Q v.cover.labels b (offRegion Q K)
@@ -148,7 +149,7 @@ theorem InputLayout.covers_of_witness (H : CoverReplay c e m)
         (v.cover.labels.pieceBounds b (cls b) ((L.table.cell J b).decode (L.tableValue x) chart))
         (L.coefficients cls (.cell J b)) (L.guard (.cell J b)) :=
     samples (.cell (K.cast countQ) b) (offRegion Q K) (L.cellAdmits x Q countQ wall K b)
-  have names := namedCharges_of_coverWitness s a v A
+  have names := namedCharges_of_coverWitness s a v w
   have off := offMode_of_passes (s := s) (a := a) (cover := v.cover.labels) L x D chart
     same countQ mesh cls links hL names ccheck (fun K b _ => offPieces K b) (fun K b _ => offSamples K b) passOff
   have far := InputLayout.farField_of_witness H.agree
@@ -157,12 +158,12 @@ theorem InputLayout.covers_of_witness (H : CoverReplay c e m)
       (FarField.decode a.exterior (PotentialEntry.read a.exteriorData x)) := far.1
   have farMesh : FarField.meshOf a.exterior (PotentialEntry.read a.exteriorData x) = Q.mesh := far.2
   have ext := exterior_of_passes L x Q chart cls links wall farMesh rfl checkedFar hL
-    (square_of_coverWitness s a v A)
+    (square_of_coverWitness s a v w)
     (fun b => piece (.far b) (rayRegion (L.farEntry x chart b)) (L.rayAdmits x b chart))
     (fun b => piece (.compact b) (compactRegion (L.farEntry x chart b) Q) (L.compactAdmits x Q wall b chart))
     (fun b => samples (.far b) (rayRegion (L.farEntry x chart b)) (L.rayAdmits x b chart))
     (fun b => samples (.compact b) (compactRegion (L.farEntry x chart b) Q) (L.compactAdmits x Q wall b chart))
-    (exteriorPass_of_coverWitness s a v A)
+    (exteriorPass_of_coverWitness s a v w)
   refine ⟨?_, ?_, ?_, ?_⟩
   · simp only [InputLayout.inputs, AssemblyCellBlocks.Packed.CoverViews.rawEntries]
     exact off

@@ -2,11 +2,12 @@ import Certificate.AssemblyGammaNativeResiduals
 import Translation.AssemblyGammaNative
 import Auxiliary.TreeGaugeKernel
 import Translation.PlaneJoins
+import Translation.TreeCandidateProgramTools
 import Auxiliary.EnergyLeafLowSlots
 import Auxiliary.ComplexCoordinates
 
 namespace AlpogeBuckmaster.Translation.AssemblyGamma
-open NumericalCertificates RealNode ComplexNode
+open NumericalCertificates RealNode ComplexNode TreeCandidate.Program
 open Breakdown.CertCell CellCalculus Assembly AssemblyCellBlocks AssemblyElimination
 open Matrix CellCalculusRecord
 open ComplexNode.CoordinateEvaluation (gate_cast)
@@ -115,6 +116,17 @@ private theorem restriction_reindex {V : Type} [Fintype V] (e : V ≃ Fin n)
     (B.submatrix e.symm id)ᴴ * F.submatrix e.symm e.symm * B.submatrix e.symm id = Bᴴ * F * B := by
   change (Bᴴ).submatrix id e.symm * F.submatrix e.symm e.symm * B.submatrix e.symm id = _
   simp only [submatrix_mul_equiv, submatrix_id_id]
+
+
+private theorem keptRestriction_read {V : Type} [Fintype V]
+    (e : V ≃ Fin n) (B : Matrix V (Fin r) ℂ) (F : Matrix V V ℂ)
+    (cols : Values P (CMat n r)) (form : Values P (CMat n n)) (w : Tensor P)
+    (hcols : read cols w = matrixEntries (B.submatrix e.symm id))
+    (hform : read form w = matrixEntries (F.submatrix e.symm e.symm)) :
+    read ((cols.pairMaps form).pipeMaps (keptRestriction n r)) w =
+      matrixEntries ((Bᴴ * F * B).map fun z => (z.re : ℂ)) := by
+  rw [read_pairKernel, hcols, hform, keptRestriction_eval, restriction_reindex]
+  rfl
 
 variable {D : CellLayerData k C e m} {R : CellCalculusEntry D} {L : Axes D R}
 
