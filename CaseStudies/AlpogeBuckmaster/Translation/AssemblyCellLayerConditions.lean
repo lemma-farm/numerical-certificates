@@ -1,7 +1,9 @@
 import Translation.AssemblyCellLayerElimination
 import Translation.AssemblyRowMapQuadrature
+import Translation.AssemblyRowActuatorModel
 import Translation.AssemblyRowBand
 import Translation.AssemblyCellLayerProjectionReplay
+import Translation.AssemblyPotentialNative
 
 namespace AlpogeBuckmaster.Translation.AssemblyCellBlocks
 open Breakdown.CertCell CellCalculus Assembly MeasureTheory
@@ -16,7 +18,7 @@ structure CompanionConditions (Y : CellLayerEntries D R T) (e : ℝ) : Prop wher
   leaves : ∀ K ι i j, AEStronglyMeasurable (fun p => (R.leaves K).localMatrix ι p i j)
       (volume.restrict (D.mesh.box K).rect) ∧
     ∃ c : ℝ, ∀ p ∈ (D.mesh.box K).rect, ‖(R.leaves K).localMatrix ι p i j‖ ≤ c
-  potential : PotentialEntryConditions D R Y.assembly Y.coupling (InRowRange Y.rows)
+  potential : AssemblyPotential.EntryReplay Y
   pairing : PairingConditions D R Y.assembly Y.coupling.pairing (InRowRange Y.rows)
   offModes : IsOffModeCover D R Y.offModes
   exterior : IsExteriorCover D Y.exterior
@@ -30,6 +32,37 @@ structure CompanionConditions (Y : CellLayerEntries D R T) (e : ℝ) : Prop wher
 variable {L : Axes D R} {w : Tables L} {s : Seeds D R T} {rank : Fin D.mesh.count → ℕ}
 variable {F : AssemblyRows.WeightFactors (decodeEntries L w s).assembly rank}
 variable {treeRows rangeWidth : Fin D.mesh.count → ℕ} {total treeWidth nulls : ℕ}
+
+theorem decoded_actuatorQuadratureMatches (L : Axes D R) (w : Tables L) (s : Seeds D R T)
+    (mesh : IsCellMesh D.mesh) (order : D.azimuthOrder ≠ 0) :
+    AssemblyRows.ActuatorQuadratureMatches (decodeEntries L w s).assembly :=
+  AssemblyRows.actuatorQuadratureMatches_of_cellModel mesh order s.actuatorClosed (fun _ => rfl)
+
+theorem decoded_actuatorModel_regular (L : Axes D R) (w : Tables L) (s : Seeds D R T)
+    (mesh : IsCellMesh D.mesh) (order : D.azimuthOrder ≠ 0) :
+    let A := (decodeEntries L w s).assembly
+    ∀ K l ι c,
+      AEStronglyMeasurable (fun p => labelVel D.azimuthOrder ι ((A.blocks K).actuatorModel l) p c)
+        (volume.restrict (D.mesh.box K).rect) ∧
+      IntegrableOn (fun p => p.1 * ‖labelVel D.azimuthOrder ι ((A.blocks K).actuatorModel l) p c‖ ^ 2)
+        (D.mesh.box K).rect :=
+  AssemblyRows.actuator_model_regular_of_matches (decoded_actuatorQuadratureMatches L w s mesh order)
+    (AssemblyRows.cellActuatorModel_outside D)
+
+/-- The row map of the decoded entries uses its installed actuator table. -/
+theorem rowMapChecks_of_decoded_finite (L : Axes D R) (w : Tables L) (s : Seeds D R T)
+    {degree count width : Fin D.mesh.count → ℕ}
+    {degrees : AssemblyRows.CrossDegreeBounds (decodeEntries L w s).assembly degree}
+    {basis : ∀ K, EnergyLeaf.BasisTables (count K)}
+    {columns : ∀ K, AssemblyElimination.RangeColumn T K ≃ Fin (width K)}
+    (mesh : IsCellMesh D.mesh) (order : D.azimuthOrder ≠ 0)
+    (cell : CellCalculusConditions D R)
+    (basisMatches : ∀ K, (basis K).Matches (R.layouts K).bases)
+    (basisDegree : ∀ K (ι : D.mesh.resolved K), ((R.layouts K).layout ι.1).degCoef < count K)
+    (check : AssemblyRows.FiniteRowMapChecks degrees basis s.rows width columns) :
+    AssemblyRows.RowMapChecks (decodeEntries L w s).assembly s.rows width columns :=
+  AssemblyRows.rowMapChecks_of_finite mesh cell basisMatches basisDegree
+    (decoded_actuatorQuadratureMatches L w s mesh order) check
 
 /-- Assemble the paper's predicates on one instance. The elimination residual
 uses the same finite cell forms as the signed tree, and both row comparisons
@@ -49,7 +82,6 @@ theorem entryConditions_of_checks
     (cross : AssemblyRows.BandCrossChecks crossBounds (bandFields L w))
     {projected : TailProjectionTables (decodeEntries L w s).assembly}
     (tail : TailProjectionChecks crossBounds projected)
-    (actuator : AssemblyRows.ActuatorQuadratureMatches (decodeEntries L w s).assembly)
     (rowMap : AssemblyRows.FiniteRowMapChecks crossBounds (fun K => (energy K).basis)
       s.rows rangeWidth columns)
     (hTree : raw.Matches tree) (hEnergy : ∀ K, (energy K).Matches R)
@@ -57,12 +89,13 @@ theorem entryConditions_of_checks
     CellLayerEntryConditions D R T e (decodeEntries L w s) where
   charges_regular := companion.charges
   leaves := companion.leaves
-  potential := companion.potential
+  potential := companion.potential.sound (bandFields L w)
+    (fun K => bandFields_matches L w s.actuatorModel K (D.mesh.band K))
   pairing := companion.pairing
   rows := check.row_conditions inst
   row_functionals := AssemblyRows.rowFunctionalConditions_of_checks functions
-    (AssemblyRows.rowMapChecks_of_finite inst.values.mesh_valid functions.cell_conditions
-      (fun K => (hEnergy K).basis) (fun K => (hEnergy K).degree) actuator rowMap)
+    (rowMapChecks_of_decoded_finite L w s inst.values.mesh_valid inst.values.azimuth_pos.ne'
+      functions.cell_conditions (fun K => (hEnergy K).basis) (fun K => (hEnergy K).degree) rowMap)
     (AssemblyRows.rowBand_of_crossChecks
       (fun K => bandFields_matches L w s.actuatorModel K (D.mesh.band K))
       inst.values.mesh_valid cross)
