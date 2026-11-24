@@ -49,30 +49,5 @@ private theorem signed_mem {S T : Finset (ℤ × ℤ)} {ι : ℤ × ℤ}
     (cover : coversBothSigns S T) (hi : ι ∈ S) : ι ∈ T ∧ -ι ∈ T :=
   ⟨cover.1 hi, cover.2 (Finset.mem_image_of_mem Neg.neg hi)⟩
 
-set_option maxHeartbeats 1400000 in
-/-- The checked static catalogs are exactly the supports read by the paper
-pin and actuator records on the decoded reduction. -/
-theorem supportChecks_on_reduction (r : InstanceData.Reduction.Layout n width c e m)
-    (v : InstanceData.Reduction.Native.Sources r P) (w : Tensor P)
-    (reps : Finset (ℤ × ℤ)) (O : OffsetExpansionEntry (InstanceData.Reduction.parameters r))
-    (same : v.cells.toLayout.mesh w = (InstanceData.Reduction.Native.decodedData r v w reps O).mesh)
-    (passes : ReductionSupport r v) :
-    let D := InstanceData.Reduction.Native.decodedData r v w reps O
-    SupportChecks (D := v.cells.withCharges w D same)
-      (InstanceData.Reduction.paperInstance r (v.data w)).actuatorModes
-      (v.cells.decodeWithPins w D same) := by
-  intro D
-  have labels : (v.cells.decodeWithPins w D same).pairLabels = v.cells.pairLabels :=
-    (v.cells.decodeWithPins_matches w D same).2.labels.symm
-  constructor
-  · intro i ι hi
-    change ι ∈ actuatorLabels r i at hi
-    rw [labels]
-    exact signed_mem (passes.1 i) hi
-  · intro i K ι hi
-    change ι ∈ pinLabels r i K at hi
-    rw [labels]
-    exact signed_mem (passes.2 i K) hi
-
 end
 end AlpogeBuckmaster.Translation.PairSurrogate.Native

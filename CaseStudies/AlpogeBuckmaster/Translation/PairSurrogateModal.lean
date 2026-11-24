@@ -58,43 +58,5 @@ theorem reductionSupport_of_witness (r : ReductionLayout n width c e m)
     (project (reductionSupportRow r v :: (onReduction r v a).tests ProfileKey.azimuthOrder) w
       (reductionSupportRow r v) List.mem_cons_self 0 0 1 1 zero_lt_one zero_lt_one)
 
-set_option maxHeartbeats 1400000 in
-/-- From one supported pairing witness, the original compact coefficient
-blocks supply the paper surrogate and its combined cell budget. -/
-theorem supportedBudget_on_reduction (r : ReductionLayout n width c e m)
-    (v : InstanceData.Reduction.Native.Sources r P) (a : PackedLayout v.cells)
-    (w : (reductionCertificate r v a).witness)
-    (reps : Finset (ℤ × ℤ)) (O : OffsetExpansionEntry (InstanceData.Reduction.parameters r))
-    (same : v.cells.toLayout.mesh w.val = (InstanceData.Reduction.Native.decodedData r v w.val reps O).mesh)
-    (modes : ∀ (c : ProfileField.Chart) (rs : List ProfileField.Member)
-      (u : (ProfileField.certificate c rs).witness),
-        ExactModes (ProfileField.shapeParams c rs u.val) (ProfileField.givenJets c rs u.val).model)
-    (regular : ∀ (c : ProfileField.Chart) (rs : List ProfileField.Member)
-      (u : (ProfileField.certificate c rs).witness),
-        DifferentiableKeys (ProfileField.shapeParams c rs u.val) (ProfileField.givenJets c rs u.val).model)
-    (symmetry : ∀ (c : ProfileField.Chart) (rs : List ProfileField.Member)
-      (u : (ProfileField.certificate c rs).witness),
-        let Q := ProfileField.shapeParams c rs u.val
-        let D := (ProfileField.givenJets c rs u.val).model
-        ConjugateKeys Q D ∧ FlipKeys Q D)
-    (pin : Instance.IsPinInstance
-      (v.cells.withCharges w.val (InstanceData.Reduction.Native.decodedData r v w.val reps O) same))
-    (cell : CellCalculus.CellCalculusConditions
-      (v.cells.withCharges w.val (InstanceData.Reduction.Native.decodedData r v w.val reps O) same)
-      (v.cells.decode w.val (InstanceData.Reduction.Native.decodedData r v w.val reps O) same)) :
-    let D := InstanceData.Reduction.Native.decodedData r v w.val reps O
-    let X := InstanceData.Reduction.paperInstance r (v.data w.val)
-    let N := ReductionNumbers.decode r.base (InstanceData.Reduction.root r (v.data w.val)) a.global w.val
-    RecordBudget v.cells D w.val same X N.globalError := by
-  intro D X N
-  let b := pairingWitness r v a w
-  let p := onReduction r v a
-  let F := InstanceData.Reduction.Native.shape r (v.data w.val)
-  have facts : p.ModalFacts b.val F := p.modalFacts_of_witness ProfileKey.azimuthOrder b F modes regular symmetry
-  have coverage : SupportChecks (D := v.cells.withCharges w.val D same) X.actuatorModes
-      (v.cells.decodeWithPins w.val D same) :=
-    supportChecks_on_reduction r v w.val reps O same (reductionSupport_of_witness r v a w)
-  exact budget_on_reduction r v a b reps O same facts pin cell coverage
-
 end
 end AlpogeBuckmaster.Translation.PairSurrogate.Native
