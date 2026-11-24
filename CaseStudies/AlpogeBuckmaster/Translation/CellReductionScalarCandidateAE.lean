@@ -1,9 +1,9 @@
-import Translation.OffsetEnclosureProgramAE
-import Translation.OffsetEnclosureCheckedPrograms
+import Translation.InstanceDataReductionNativeOffsetSound
 
 namespace AlpogeBuckmaster.Translation.ReductionOffset
 open NumericalCertificates RealNode Breakdown Breakdown.CertCell Breakdown.CertCell.GivenShape
 open Breakdown.CellLayerSystem Breakdown.CellReduction.Instantiation MeasureTheory
+open private OffsetInstalled LayerFields EntryFields from Translation.InstanceDataReductionNativeOffsetSound
 noncomputable section
 
 attribute [local irreducible] OffsetEnclosure.candidate withFields OffsetEnclosure.extensionData OffsetEnclosure.baseData
@@ -17,19 +17,21 @@ theorem defect_ae_from_candidate
     (d : CellLayerData (ReductionAdjoint.parameters s) C e m) (B : ReductionEntries (ReductionAdjoint.parameters s))
     (agree : OffsetEnclosure.Agrees) (symmetries : OffsetEnclosure.ProfileSymmetries)
     (inst : InstantiationBounded d B.profile B.pressure B.adjointFields)
-    (installed : Offset.withOffsetData d.cert B.offset = d.cert) (q : Fin (ReductionAdjoint.parameters s) → ℝ) (t : ℝ) :
+    (installed : OffsetInstalled d B) (q : Fin (ReductionAdjoint.parameters s) → ℝ) (t : ℝ) :
     let c₀ := s.base.base
     let packed := OffsetEnclosure.extensionData c₀ shells (ReductionOffset.reductionView s) checked.val
     let b := OffsetEnclosure.baseData c₀ shells packed
     ∀ (linked : Tensor (ReductionCandidate.Data c₀)), b = linked →
-    d.cert.actuator = OffsetEnclosure.actuatorModel c₀ b →
-    OffsetEnclosure.profile c₀ b = B.profile →
-    InstantiationCandidate.decodePressure c₀ (ReductionCandidate.core c₀ b) = B.pressure →
-    OffsetEnclosure.linkedOffset c₀ b (OffsetEnclosure.withPackedOffset c₀ shells packed B.offset) = B.offset →
+    LayerFields c₀ d b → EntryFields c₀ shells packed B →
     ∀ᵐ y : Space ∂volume,
       OffsetEnclosure.defectAt c₀ linked (OffsetEnclosure.defectProgram c₀) q t y = d.cert.defect q t y := by
-  intro c₀ packed b linked samePrefix act profile pressure offsetEntry
+  intro c₀ packed b linked samePrefix layer entries
   subst linked
+  obtain ⟨_, _, _, act⟩ := layer
+  obtain ⟨profile, pressure, _, offsetEntry⟩ := entries
+  have cert : Offset.withOffsetData d.cert B.offset = d.cert :=
+    congrArg (fun D : CellLayerData (ReductionAdjoint.parameters s) C e m => D.cert)
+      (show {d with cert := Offset.withOffsetData d.cert B.offset} = d from installed)
   have vel : d.cert.profile = (OffsetEnclosure.profile c₀ b).field := by
     rw [profile]
     exact funext inst.1.profile_eq
@@ -54,7 +56,7 @@ theorem defect_ae_from_candidate
     rw [pressure, profile]
     exact inst.2.1.pressureGrad_eq q t
   have h := ae grad
-  rwa [offsetEntry, installed] at h
+  rwa [offsetEntry, cert] at h
 
 end
 end AlpogeBuckmaster.Translation.ReductionOffset
