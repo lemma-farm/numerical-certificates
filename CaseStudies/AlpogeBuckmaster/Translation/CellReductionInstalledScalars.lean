@@ -1,6 +1,6 @@
 import Translation.CellReductionInstalledTree
 import Translation.CellReductionScalarChecks
-import Translation.CellReductionScalarTailParent
+import Translation.CellReductionJoinIff
 
 namespace AlpogeBuckmaster.Translation.CellReduction.CellLayout
 open NumericalCertificates
@@ -33,7 +33,23 @@ def cellPass : z.certificate.witness :=
 
 theorem cellPass_val : (cellPass blocks src z w).val = w.val := rfl
 
-attribute [local irreducible] join ScalarTail.certificate withOffset CellLayout.certificate
+attribute [local irreducible] ReductionScalarsStiff.certificate ReductionDefectRowsPacked.nativeCertificate join
+
+/-- Reuse the row and stiffness tests while projecting a larger passing
+parent to its offset prefix. The underlying tensor and the three tested views
+are preserved. -/
+private theorem offsetTailIncluded (s : Layout n width c e m) (input : TensorMap [P] [InstanceScalars.Data s])
+    (blocks : ScalarTail.Blocks s P degree terms) (a : Certificate P T) (b : Certificate P U)
+    (v : (ScalarTail.certificate s input blocks a).witness)
+    (pass : IncludedAt v.val b.premise b.conclusion) :
+    IncludedAt v.val (ScalarTail.certificate s input blocks b).premise (ScalarTail.certificate s input blocks b).conclusion := by
+  let rows := ScalarTail.rowsWitness s input blocks a v
+  let stiff := ScalarTail.stiffWitness s input blocks a v
+  refine (join_included_iff (identityView P) (ScalarTail.scalarInput s input) (ScalarTail.withRows s input blocks b)
+    (ReductionScalarsStiff.certificate s.base) v.val).2 ⟨?_,stiff.property⟩
+  exact (join_included_iff (identityView P) (ScalarTail.rowsInput s input blocks) b (ScalarTail.RowsCertificate s degree terms) v.val).2 ⟨pass,rows.property⟩
+
+attribute [local irreducible] ScalarTail.certificate withOffset CellLayout.certificate
 
 private theorem rebaseWithInclusion (layout : Layout n width c e m)
     (input : TensorMap [P] [InstanceScalars.Data layout]) (b : ScalarTail.Blocks layout P degree terms)
@@ -45,7 +61,7 @@ private theorem rebaseWithInclusion (layout : Layout n width c e m)
   let idView := identityView P
   let tail := ScalarTail.certificate layout input b parent
   obtain ⟨tailPass, inclusionPass⟩ := (join_included_iff idView idView tail inclusion pass.val).1 pass.property
-  have h := ScalarTail.rebaseAt layout input b parent offset ⟨pass.val, tailPass⟩ offsetPass
+  have h := offsetTailIncluded layout input b parent offset ⟨pass.val, tailPass⟩ offsetPass
   exact (join_included_iff idView idView (ScalarTail.certificate layout input b offset) inclusion pass.val).2
     ⟨h, inclusionPass⟩
 

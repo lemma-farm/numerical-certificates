@@ -11,7 +11,7 @@ open FourierReference CellCalculusRecord
 open private box_at from Translation.CellReductionConditions
 noncomputable section
 
-/-- The six cell-calculus inputs used by `CellHypothesis.of_record_checks`. -/
+/-- Geometry, parameter, entry, charge and period facts for the installed cell calculus. -/
 structure InstalledFacts (l : FiniteLayout P S k) (w : Tensor P)
     (D : CellLayerData k C e m) (same : l.toLayout.mesh w = D.mesh) where
   order : D.azimuthOrder = S.rows.azimuthOrder
