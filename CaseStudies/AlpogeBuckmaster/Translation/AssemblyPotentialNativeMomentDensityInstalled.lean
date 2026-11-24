@@ -32,13 +32,24 @@ local notation "R" => (l).decodeWithPins w D same
 local notation "Q" => AssemblyCouplingPacked.decode (v.assembly.couplingLayout l w D same) w
 local notation "idx" K => Fin.cast (Eq.symm (congrArg CellMesh.count same)) K
 
+private theorem densityBasisReading {shift : RowShift.Layout n}
+    (layout : FiniteLayout P shift k)
+    (r h : ∀ K : Fin n, TensorMap [P] [EnergyLeaf.BasisCoefficients (basisDegree shift K)])
+    (x : Tensor P) (raw : CellLayerData k C e m) (mesh : layout.toLayout.mesh x = raw.mesh)
+    (K : Fin raw.mesh.count) :
+    (layout.energyTables r h x raw mesh K).basis.Matches ((layout.decodeWithPins x raw mesh).layouts K).bases ↔
+      (⟨read (r (K.cast (congrArg CellMesh.count mesh).symm)) x,
+        read (h (K.cast (congrArg CellMesh.count mesh).symm)) x⟩ : EnergyLeaf.BasisTables _).Matches
+        ((layout.decodeWithPins x raw mesh).layouts K).bases := Iff.rfl
+
 theorem nativeDensityOperands_matches
     (basis : ∀ K : Fin (D).mesh.count,
-      (⟨read (radial (idx K)) w, read (height (idx K)) w⟩ : EnergyLeaf.BasisTables _).Matches ((R).layouts K).bases) :
+      ((l).energyTables radial height w D same K).Matches (R)) :
     (nativeDensityOperands s a v radial height).Matches (a := v.assembly) w D same where
   profile K ι j x upper :=
     projectedProfileColumn_poly l v.assembly w D same K upper ι j x
-      (radial (idx K)) (height (idx K)) (basis K)
+      (radial (idx K)) (height (idx K))
+      ((densityBasisReading (l) radial height w D same K).mp (basis K).basis)
   coupling K α j i := nativeModelColumn_poly s a v w K α j i
   localMatrix K ι j i := nativeLocalColumn_poly l w D same K (staticMode l w D same K ι) j i
 
