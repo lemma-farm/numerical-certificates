@@ -1,5 +1,5 @@
 import Certificate.AdjointDefectDualLimit
-import Translation.AdjointDefectEnergyAE
+import Auxiliary.DefectEnergy
 import Translation.AdjointDefectDensity
 
 namespace AlpogeBuckmaster.Translation.AdjointDefectEnclosure

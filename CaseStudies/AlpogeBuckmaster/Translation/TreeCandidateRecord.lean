@@ -1,11 +1,10 @@
 import Translation.CellCalculusRecordRows
 import Translation.CellCalculusRecordPins
-import Translation.TreeCandidateAppend
+import Translation.TreeCandidatePack
 
 namespace AlpogeBuckmaster.Translation.TreeCandidate.Packed
 open NumericalCertificates RealNode Breakdown.CertCell
-open ComplexNode (CVec)
-open CellCalculusRecord (FiniteLayout Fields project)
+open CellCalculusRecord (FiniteLayout Fields)
 open Breakdown.CertCell.Bridge (CreditPatch)
 noncomputable section
 
@@ -67,30 +66,6 @@ theorem creditForm_at (l : FiniteLayout P shift k) (w : Tensor P) (D : CellLayer
         (b.cast (congrArg CreditPatch.dataCount e)) := credit_cast e a b
     _ = _ := rfl
 
-/-- The cell prefix fixes the physical fields and therefore the native row
-types of the appended tree. The total payload size is fixed before decoding. -/
-def recordPrefix (baseWidth extra : ℕ) (w : Tensor (AppendBlock.Data baseWidth extra)) :
-    Tensor (CVec baseWidth) :=
-  project (AppendBlock.prefixMap baseWidth extra) w
-
-def recordTreeData {Q : CellLayerData k C nE nM} {R : CellCalculus.CellCalculusEntry Q}
-    (baseWidth extra : ℕ) (w : Tensor (AppendBlock.Data baseWidth extra))
-    (s : Layout R) (c : Codes s) (sameWidth : extra = width s c) : Tensor (Data s c) :=
-  cast (congrArg (fun n => Tensor (CVec n)) sameWidth) (project (treeInput baseWidth extra) w)
-
-/-- A single passing payload yields the tree conditions for the exact
-cell calculus decoded from its prefix. -/
-theorem recordTreeConditions (baseWidth extra : ℕ) (w : Tensor (AppendBlock.Data baseWidth extra))
-    (l : FiniteLayout (CVec baseWidth) shift k) (D : CellLayerData k C nE nM)
-    (same : l.toLayout.mesh (recordPrefix baseWidth extra w) = D.mesh)
-    (s : Layout (l.decode (recordPrefix baseWidth extra w) D same)) (c : Codes s)
-    (sameWidth : extra = width s c)
-    (pass : Checks s c (recordTreeData baseWidth extra w s c sameWidth)) :
-    TreeConditionsGiven (l.withCharges (recordPrefix baseWidth extra w) D same)
-      (l.decode (recordPrefix baseWidth extra w) D same)
-      (entry s c (recordTreeData baseWidth extra w s c sameWidth)) :=
-  conditions_of_checks s c _ pass
-
 theorem cellFormWithPins_at (l : FiniteLayout P shift k) (w : Tensor P) (D : CellLayerData k C nE nM)
     (same : l.toLayout.mesh w = D.mesh) (s : Layout (l.decodeWithPins w D same)) (c : Codes s)
     (v : Tensor (Data s c)) (K : Fin D.mesh.count)
@@ -118,18 +93,6 @@ theorem creditFormWithPins_at (l : FiniteLayout P shift k) (w : Tensor P)
       (l.patch (creditIndex l w D same j)).creditData w (pairCoord (a.cast d) (b.cast d)) := by
   exact (credit_cast (creditPatchWithPins_at l w D same j) a b).trans
     ((l.patch (creditIndex l w D same j)).credit_eq w _ _)
-
-/-- The packed tree and the closed-pin hypothesis use the same decoded cell record. -/
-theorem recordTreeConditionsWithPins (baseWidth extra : ℕ) (w : Tensor (AppendBlock.Data baseWidth extra))
-    (l : FiniteLayout (CVec baseWidth) shift k) (D : CellLayerData k C nE nM)
-    (same : l.toLayout.mesh (recordPrefix baseWidth extra w) = D.mesh)
-    (s : Layout (l.decodeWithPins (recordPrefix baseWidth extra w) D same)) (c : Codes s)
-    (sameWidth : extra = width s c)
-    (pass : Checks s c (recordTreeData baseWidth extra w s c sameWidth)) :
-    TreeConditionsGiven (l.withCharges (recordPrefix baseWidth extra w) D same)
-      (l.decodeWithPins (recordPrefix baseWidth extra w) D same)
-      (entry s c (recordTreeData baseWidth extra w s c sameWidth)) :=
-  conditions_of_checks s c _ pass
 
 end
 end AlpogeBuckmaster.Translation.TreeCandidate.Packed
