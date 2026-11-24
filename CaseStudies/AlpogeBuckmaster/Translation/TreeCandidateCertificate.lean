@@ -1,4 +1,3 @@
-import Translation.CellReductionJoin
 import Translation.TreeCandidateLeafComplex
 import Translation.TreeCandidatePackedTopology
 import Translation.TreeCandidatePackedRealProgram
@@ -60,19 +59,6 @@ theorem LeafSources.checks_of_witness (a : LeafSources s c P) (w : a.treeCertifi
 theorem LeafSources.conditions_of_witness (a : LeafSources s c P) (w : a.treeCertificate.witness)
     (agree : a.Agreement w.val) : TreeConditionsGiven D R (Packed.entry s c (read a.tree w.val)) :=
   Packed.conditions_of_checks s c _ (a.checks_of_witness w agree)
-
-/-- The earlier cell certificate and the signed tree read fixed views of the same payload. -/
-def LeafSources.withCell (a : LeafSources s c P) (cellView : Values P Q)
-    (cell : Certificate Q ts) : Certificate P (CellReduction.JointTests ts (Tests s.width)) :=
-  CellReduction.join cellView (CellReduction.identityView P) cell a.treeCertificate
-
-theorem LeafSources.cell_and_tree_of_witness (a : LeafSources s c P) (cellView : Values P Q)
-    (cell : Certificate Q ts) (w : (a.withCell cellView cell).witness) (agree : a.Agreement w.val) :
-    IncludedAt (read cellView w.val) cell.premise cell.conclusion ∧
-      TreeConditionsGiven D R (Packed.entry s c (read a.tree w.val)) := by
-  let wCell := CellReduction.firstWitness cellView (CellReduction.identityView P) cell a.treeCertificate w
-  let wTree := CellReduction.lastWitness cellView (CellReduction.identityView P) cell a.treeCertificate w
-  exact ⟨wCell.property, a.conditions_of_witness wTree agree⟩
 
 end
 end AlpogeBuckmaster.Translation.TreeCandidate.Program
