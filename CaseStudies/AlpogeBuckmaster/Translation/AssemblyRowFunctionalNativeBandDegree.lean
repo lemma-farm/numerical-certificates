@@ -61,23 +61,30 @@ private theorem testDegree_bound (s : RowFamily.Layout n) (u : Tensor (RowFamily
 def staticCrossDegree (s : Reduction.Layout n width c e m) (K : Fin n) : ℕ :=
   max (modelDegree s.model K) (testDegree (rowLayout s).rowShift.rows K)
 
-theorem InputLayout.staticCrossBounds (s : Reduction.Layout n width c e m) (a : Sources s P)
-    (v : InputLayout s a) (w : Tensor P) :
-    CrossDegreeBounds (v.inputs s a w).Y.assembly (staticCrossDegree s) := by
+/-- The polynomial data and row family determine the degree cap before any
+assembly row selects its label and test. -/
+theorem InputLayout.staticCrossBounds_onNativeLayer (s : Reduction.Layout n width c e m) (a : Sources s P)
+    (v : InputLayout s a) (w : Tensor P) {R : CellCalculus.CellCalculusEntry (v.inputs s a w).D}
+    (A : AssemblyEntry (v.inputs s a w).D R) : CrossDegreeBounds A (staticCrossDegree s) := by
   constructor
   · intro K i j
-    let B := ((v.inputs s a w).Y.assembly.blocks K)
+    let B := A.blocks K
     exact (testDegree_bound (rowLayout s).rowShift.rows
       (RowShift.rowData (rowLayout s).rowShift (rowData s (a.data w))) K
       (B.rowLabel i) (B.rowTest i) j).trans (le_max_right ..)
   · intro K i label _ j
-    let B := ((v.inputs s a w).Y.assembly.blocks K)
+    let B := A.blocks K
     exact (modelDegree_bound s.model (polynomialData s (a.data w)) K .velocity
       (B.rowLabel i - label) j.val).trans (le_max_left ..)
   · intro K i label _ j
-    let B := ((v.inputs s a w).Y.assembly.blocks K)
+    let B := A.blocks K
     exact (modelDegree_bound s.model (polynomialData s (a.data w)) K .vorticity
       (B.rowLabel i - label) j.val).trans (le_max_left ..)
+
+theorem InputLayout.staticCrossBounds (s : Reduction.Layout n width c e m) (a : Sources s P)
+    (v : InputLayout s a) (w : Tensor P) :
+    CrossDegreeBounds (v.inputs s a w).Y.assembly (staticCrossDegree s) :=
+  v.staticCrossBounds_onNativeLayer s a w (v.inputs s a w).Y.assembly
 
 end
 end AlpogeBuckmaster.Translation.InstanceData.Reduction.Native
