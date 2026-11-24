@@ -80,24 +80,27 @@ def nativeAllowImaginary (l : FiniteLayout Q shift k) (K : Fin n) (i : Fin (l.ro
   | .inl _ => true
   | .inr _ => false
 
-def nativeHeadLabel (l : FiniteLayout Q shift k) (K : Fin n) (i : Fin (l.rowCount K)) :
+def nativeHeadLabel (l : FiniteLayout Q shift k) (q : Queries P l.embeddingCount terms keys)
+    (K : Fin n) (i : Fin (l.rowCount K)) :
     Option (Fin (nativeLabelCount shift K)) :=
-  match (l.cellRow K).symm i with
-  | .inl (.inl ⟨ι,.inr (.inr (.inr (.inr (.inl ⟨m,_,_⟩))))⟩) =>
-    if (m : ℤ) * shift.rows.azimuthOrder = 0 then some (Fintype.equivFin _ ι) else none
-  | _ => none
+  let r := embeddingAddress l K i
+  if q.active r then
+    if h : (q.address r).1 ∈ NativeLabels shift K then
+      some (Fintype.equivFin _ ⟨(q.address r).1, h⟩)
+    else none
+  else none
 
 /-- The same masked head table can be used in the matrix data checks. -/
 def nativeHeadTable (l : FiniteLayout Q shift k) (q : Queries P l.embeddingCount terms keys)
     (K : Fin n) : Values P (CMat (l.rowCount K) (nativeLabelCount shift K)) :=
   AssemblyRows.RowMapProgram.stack fun i j =>
-    (if nativeHeadLabel l K i == some j then headEntry (nativeHeadVector l q K) i
+    (if nativeHeadLabel l q K i == some j then headEntry (nativeHeadVector l q K) i
       else constant 0, constant 0)
 
 theorem nativeHeadTable_at (l : FiniteLayout Q shift k) (q : Queries P l.embeddingCount terms keys)
     (w : Tensor P) (K : Fin n) (i : Fin (l.rowCount K)) (j : Fin (nativeLabelCount shift K)) :
     read (nativeHeadTable l q K) w (pairCoord i j) =
-      if nativeHeadLabel l K i == some j then (read (nativeHeadVector l q K) w (vecCoord i) : ℂ) else 0 := by
+      if nativeHeadLabel l q K i == some j then (read (nativeHeadVector l q K) w (vecCoord i) : ℂ) else 0 := by
   rw [nativeHeadTable, AssemblyRows.RowMapProgram.stack_at]
   split_ifs <;> (apply Complex.ext <;> simp [headEntry_at])
 
@@ -106,7 +109,7 @@ def nativeRangeOn (z : TreeRowNative.Plan p) (tree : Values P p.Data)
     Values P (CMat (l.rowCount K)
       (rangeWidth (l.rowCount K) p.slaved p.gaugeClasses (nativeLabelCount shift K))) :=
   nativeRangeMap (nativeSlavedTable p tree K) (nativeGaugeTable p tree q K)
-    (nativeHeadVector l q K) (nativeActive z K) (nativeAllowImaginary l K) (nativeHeadLabel l K)
+    (nativeHeadVector l q K) (nativeActive z K) (nativeAllowImaginary l K) (nativeHeadLabel l q K)
 
 open InstanceData.Reduction.Native (Sources InputLayout)
 

@@ -1,6 +1,7 @@
 import Translation.CellReductionEntryProgram
 import Translation.AssemblyGammaNativeProjection
 import Translation.TreeGaugeNativeLayout
+import Translation.TreeRowNativeReasonData
 import Translation.TreeCandidateDatumKeyViews
 import Translation.InstanceDataReductionNativeRows
 import Translation.AssemblyRowFunctionalNativeActuatorViews
@@ -23,9 +24,9 @@ set_option maxRecDepth 1800
 layout. The tree, assembly matrices, and volume bases are read through their
 original views, and the pressure queries are shared by every range check. -/
 structure EntryLayout (s : Layout n width c e m) (a : Sources s P) (v : InputLayout s a)
-    (pressureDegree envelopeDegree : ℕ) where
+    (envelopeDegree : ℕ) where
   gauge : TreeGaugePhysical.NativeLayout v.tree v.keys
-  pressureDegree_eq : gauge.basis.degree = pressureDegree
+  reasonData : ∀ K b, TreeRowNative.ReasonReplayData v.rowPlan gauge K b
   gammaProjection : AssemblyGamma.NativeProjections P (rowLayout s).rowShift (parameters s)
   rank : Fin n → ℕ
   weightFactors : TensorMap [P] [CVec (∑ K, rank K * v.cellPlan.rows K)]
@@ -39,7 +40,7 @@ structure EntryLayout (s : Layout n width c e m) (a : Sources s P) (v : InputLay
 namespace EntryLayout
 
 variable {s : Layout n width c e m} {a : Sources s P} {v : InputLayout s a}
-    (l : EntryLayout s a v pressureDegree envelopeDegree)
+    (l : EntryLayout s a v envelopeDegree)
 
 /-- Use the same embedding, key addresses, wall maps, and pressure bases in
 the entry and row-range programs. -/
