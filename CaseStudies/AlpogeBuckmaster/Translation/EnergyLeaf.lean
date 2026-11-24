@@ -54,17 +54,20 @@ structure ModeTables.Matches (t : ModeTables dr dz) (R : CellCalculusEntry D)
   localMatrix : ∀ p ∈ (D.mesh.box K).rect,
     (R.leaves K).localMatrix ι.1 p = decodeLocalCoefficients t.localMatrix p
 
+private def modeFormFromValues (L : CellFormula.CellLayout) (box : CellBox) (order : ℕ)
+    (basis : BasisTables count) (t : ModeTables dr dz) : Matrix L.Datum L.Datum ℂ :=
+  let B := basis.decode
+  let moments := finiteComponentMoments box (BasisPolynomials.ofBases B L.degCoef L.degSide)
+  moments.energyForm (layoutIndex L) order (fun _ => t.hessFloor)
+      (fun _ => t.curlHessFloor) (fun _ => 0)
+    + finiteLowSlotFormWithBases L t.localMatrix (slotBasisTable L.degCoef B.radialCoef)
+      (slotBasisTable L.degCoef B.heightCoef)
+
 /-- Compute the mode block from the same finite basis coefficients in both contributions. -/
 def finiteModeBlockForm (R : CellCalculusEntry D) (K : Fin D.mesh.count) (ι : D.mesh.resolved K)
     (basis : BasisTables count) (t : ModeTables dr dz) :
     Matrix ((R.layouts K).layout ι.1).Datum ((R.layouts K).layout ι.1).Datum ℂ :=
-  let L := (R.layouts K).layout ι.1
-  let B := basis.decode
-  let moments := finiteComponentMoments (D.mesh.box K) (BasisPolynomials.ofBases B L.degCoef L.degSide)
-  moments.energyForm (layoutIndex L) D.azimuthOrder (fun _ => t.hessFloor)
-      (fun _ => t.curlHessFloor) (fun _ => 0)
-    + finiteLowSlotFormWithBases L t.localMatrix (slotBasisTable L.degCoef B.radialCoef)
-      (slotBasisTable L.degCoef B.heightCoef)
+  modeFormFromValues ((R.layouts K).layout ι.val) (D.mesh.box K) D.azimuthOrder basis t
 
 theorem finiteModeBlockForm_eq (K : Fin D.mesh.count) (ι : D.mesh.resolved K)
     (basis : BasisTables count) (t : ModeTables dr dz)
@@ -96,7 +99,7 @@ theorem finiteModeBlockForm_eq (K : Fin D.mesh.count) (ι : D.mesh.resolved K)
   have hlocal : ∀ p ∈ L.box.rect, (R.leaves K).localMatrix ι.1 p = decodeLocalCoefficients t.localMatrix p := by
     rw [hbox]
     exact hMode.localMatrix
-  unfold finiteModeBlockForm modeBlockForm
+  unfold finiteModeBlockForm modeFormFromValues modeBlockForm
   change (finiteComponentMoments (D.mesh.box K)
     (BasisPolynomials.ofBases basis.decode L.degCoef L.degSide)).energyForm (layoutIndex L) D.azimuthOrder
       (fun _ => t.hessFloor) (fun _ => t.curlHessFloor) (fun _ => 0) +
@@ -105,6 +108,12 @@ theorem finiteModeBlockForm_eq (K : Fin D.mesh.count) (ι : D.mesh.resolved K)
   rw [ComponentMoments.energyForm_eq (layoutIndex L) hm, hMode.hessFloor, hMode.curlHessFloor,
     finiteLowSlotFormWithBases_eq L hL t.localMatrix _ _ _ hr hz hlocal]
 
+private def packModeForms {ι : Type} {datum : ι → Type} [DecidableEq ι]
+    (F : ∀ i, Matrix (datum i) (datum i) ℂ) (ports pins : ℕ) :
+    Matrix (((Σ i, datum i) ⊕ Fin ports) ⊕ (Fin pins ⊕ Fin pins))
+      (((Σ i, datum i) ⊕ Fin ports) ⊕ (Fin pins ⊕ Fin pins)) ℂ :=
+  Matrix.fromBlocks (Matrix.fromBlocks (Matrix.blockDiagonal' F) 0 0 0) 0 0 0
+
 open Classical in
 /-- Assemble the computed resolved blocks in the paper's cell index order. -/
 def finiteEnergyLeafForm (R : CellCalculusEntry D) (K : Fin D.mesh.count)
@@ -112,8 +121,7 @@ def finiteEnergyLeafForm (R : CellCalculusEntry D) (K : Fin D.mesh.count)
     (t : (ι : D.mesh.resolved K) → ModeTables (dr ι) (dz ι)) :
     Matrix (CellIndex D.mesh K (R.layouts K) (R.portCount K) k)
       (CellIndex D.mesh K (R.layouts K) (R.portCount K) k) ℂ :=
-  Matrix.fromBlocks (Matrix.fromBlocks (Matrix.blockDiagonal' fun ι =>
-    finiteModeBlockForm R K ι basis (t ι)) 0 0 0) 0 0 0
+  packModeForms (fun ι => finiteModeBlockForm R K ι basis (t ι)) (R.portCount K) k
 
 open Classical in
 /-- Exact finite energy-leaf matrix on all cell variables, including the zero auxiliary blocks. -/
@@ -128,7 +136,7 @@ theorem finiteEnergyLeafForm_eq (K : Fin D.mesh.count)
   have blocks : (fun ι => finiteModeBlockForm R K ι basis (t ι)) = modeBlockForm D R K := by
     funext ι
     exact finiteModeBlockForm_eq K ι basis (t ι) hLayout hBasis (hQ ι) (hMode ι)
-  unfold finiteEnergyLeafForm energyLeafForm
+  unfold finiteEnergyLeafForm packModeForms energyLeafForm
   rw [blocks]
 
 end

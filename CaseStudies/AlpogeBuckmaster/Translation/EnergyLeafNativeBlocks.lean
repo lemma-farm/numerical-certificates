@@ -10,6 +10,7 @@ open TensorMap (pipeMaps_eval)
 open Classical
 open private faceDatum from Translation.EnergyLeafNativeFaceReplay
 open private nativeBases from Translation.EnergyLeafNativeOperands
+open private modeFormFromValues packModeForms from Translation.EnergyLeaf
 noncomputable section
 
 set_option synthInstance.maxHeartbeats 130000
@@ -28,20 +29,15 @@ private def nativeModeForm (l : FiniteLayout P s k) (I : Fin n)
     (w : Tensor P) (ι : (s.mesh.cells I).resolved) :
     Matrix (faceDatum s I ι.val) (faceDatum s I ι.val) ℂ :=
   let L := (l.toLayout.layouts w I).layout ι.val
-  let B := (nativeBases radial height w).decode
   let t := CellLeaf.decode l.leaf w I
   let field := project (l.leafField I ι).coefficients w
-  fun d e =>
-    ((finiteComponentMoments L.box (BasisPolynomials.ofBases B L.degCoef L.degSide)).energyForm
-      (layoutIndex L) s.rows.azimuthOrder (fun _ => t.hessFloor ι.val)
-        (fun _ => t.curlHessFloor ι.val) (fun _ => 0)) d e
-    + finiteLowSlotFormWithBases L field
-        (slotBasisTable L.degCoef B.radialCoef) (slotBasisTable L.degCoef B.heightCoef) d e
+  fun d e => modeFormFromValues L L.box s.rows.azimuthOrder (nativeBases radial height w)
+    ⟨t.hessFloor ι.val, t.curlHessFloor ι.val, field⟩ d e
 
 private def packModeBlocks (l : FiniteLayout P s k) (I : Fin n)
     (F : ∀ ι : (s.mesh.cells I).resolved, Matrix (faceDatum s I ι.val) (faceDatum s I ι.val) ℂ) :
     Matrix (Native s l.ports k I) (Native s l.ports k I) ℂ :=
-  Matrix.fromBlocks (Matrix.fromBlocks (Matrix.blockDiagonal' F) 0 0 0) 0 0 0
+  packModeForms F (l.ports I) k
 
 private def nativeEnergyBlocks (l : FiniteLayout P s k) (I : Fin n)
     (radial height : TensorMap [P] [BasisCoefficients (FiniteLayout.basisDegree s I)])
@@ -60,7 +56,7 @@ private theorem nativeEntry_blocks (l : FiniteLayout P s k) (I : Fin n)
     (a b : Native s l.ports k I) :
     readComplex (nativeEntry l I radial height a b) w =
       nativeEnergyBlocks l I radial height w a b := by
-  unfold nativeEnergyBlocks packModeBlocks
+  unfold nativeEnergyBlocks packModeBlocks packModeForms
   rcases a with (⟨α,d⟩ | a) | a <;> rcases b with (⟨β,e⟩ | b) | b
   all_goals
     try
