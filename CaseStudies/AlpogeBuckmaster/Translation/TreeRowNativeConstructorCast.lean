@@ -5,15 +5,6 @@ namespace AlpogeBuckmaster.Translation.TreeRowNative
 open NumericalCertificates Breakdown.CertCell CellCalculus
 open Breakdown.CellCert.CellFormula
 
-/-- Preserve the resolved label through the dependent variable cast. -/
-theorem castSigma_fst {A B : Type} (index : A = B) {f : A → Type} {g : B → Type}
-    (families : ∀ a, f a = g (cast index a)) (eq : Sigma f = Sigma g) (a : Sigma f) :
-    (cast eq a).1 = cast index a.1 := by
-  subst B
-  have same : f = g := funext families
-  subst g
-  rfl
-
 /-- Replacing one datum commutes with transport of the resolved variable family. -/
 theorem castSigma_replace {A B : Type} (index : A = B) {f : A → Type} {g : B → Type}
     (families : ∀ a, f a = g (cast index a)) (eq : Sigma f = Sigma g) (a : Sigma f)

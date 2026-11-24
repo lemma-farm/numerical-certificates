@@ -76,29 +76,29 @@ private def tested (K : Fin n) (i : Fin (Fintype.card ((shift.mesh.cells K).test
     Label :=
   ((Fintype.equivFin ((shift.mesh.cells K).tested : Type)).symm i).val
 
-private def squarePressure (K : Fin n) (a : Values (CVec size) (CMat (l.rowCount K) (l.rowCount K)))
-    (view : Values P (CVec size)) (right : Bool) : Values P
-      (CMat (Fintype.card (NativePressure shift K)) (l.rowCount K)) :=
+private def squarePressure (K : Fin n) (address : Fin pressure → Fin (l.rowCount K))
+    (a : Values (CVec size) (CMat (l.rowCount K) (l.rowCount K)))
+    (view : Values P (CVec size)) (right : Bool) : Values P (CMat pressure (l.rowCount K)) :=
   view.pipeMaps (TreeCandidate.Packed.gather
-    (if right then a.pipeMaps (transpose (l.rowCount K)) else a) (nativePressureAddress l K) id)
+    (if right then a.pipeMaps (transpose (l.rowCount K)) else a) address id)
 
-private def pressureMatrixMap (K : Fin n) (f : Fin 6) :
-    Values P (CMat (Fintype.card (NativePressure shift K)) (l.rowCount K)) :=
+private def pressureMatrixMap (K : Fin n) (address : Fin pressure → Fin (l.rowCount K)) (f : Fin 6) :
+    Values P (CMat pressure (l.rowCount K)) :=
   let slot := f.val / 2
   let right := f.val % 2 == 1
   if f.val < 4 then
-    squarePressure l K (complexMatrix (nativeBlockOffset l p K slot)) v.blocks right
+    squarePressure l K address (complexMatrix (nativeBlockOffset l p K slot)) v.blocks right
   else
     let off := fieldOffset 0
       (AssemblyCouplingPacked.fields (l.rowCount K) (Fintype.card (p.modes K)) (v.couplingCodes K).groups k) 1
-    squarePressure l K (complexMatrix off) (v.coupling K) right
+    squarePressure l K address (complexMatrix off) (v.coupling K) right
 
-private def pressureSourceMap (K : Fin n) (f : Fin 3)
+private def pressureSourceMap (K : Fin n) (address : Fin pressure → Fin (l.rowCount K)) (f : Fin 3)
     (i : Fin (Fintype.card (p.modes K))) (j : Fin 12) (u : Fin (p.degree K + 1)) :
-    Values P (CMat (Fintype.card (NativePressure shift K)) (p.degree K + 1)) :=
+    Values P (CMat pressure (p.degree K + 1)) :=
   v.blocks.pipeMaps (TreeCandidate.Packed.gather
     ((polynomialBlock (nativeBlockOffset l p K (f.val + 7))).pipeMaps (polynomialSlice i j u))
-    (nativePressureAddress l K) id)
+    address id)
 
 private def gramModes (K : Fin n) (ι : Label) (strain : Bool) :
     Values P (CMat (p.rows K) (p.rows K)) :=
@@ -143,8 +143,8 @@ def staticCells (K : Fin n) : CellMaps P (nativeShape l p t.gaugeClasses rank K)
     rowMap := v.blocks.pipeMaps (complexMatrix (nativeBlockOffset l p K 2))
     gauge := nativeGaugeTable t tree q K
     head := gatherOn tree (nativeHeadTable l q K) id id
-    pressureMatrix := pressureMatrixMap l p v K
-    pressureSource := pressureSourceMap l p v K }
+    pressureMatrix := pressureMatrixMap l p v K (nativePressureAddress l K)
+    pressureSource := pressureSourceMap l p v K (nativePressureAddress l K) }
 
 end
 end AlpogeBuckmaster.Translation.AssemblyEntryChecksNative

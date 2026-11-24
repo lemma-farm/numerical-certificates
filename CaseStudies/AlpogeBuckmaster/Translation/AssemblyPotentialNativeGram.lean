@@ -1,3 +1,4 @@
+import Translation.AssemblyPotentialNativeMomentKernel
 import Translation.AssemblyPotentialNativeMoments
 import Translation.AssemblyGammaNativeResiduals
 
@@ -5,36 +6,9 @@ namespace AlpogeBuckmaster.Translation.AssemblyPotential
 open NumericalCertificates RealNode ComplexNode Matrix
 open AssemblyElimination
 open AssemblyGamma (keptRestriction keptRestriction_eval)
-open private matrixEntries from Translation.AssemblyGammaNativeResiduals
+open private matrixEntries restriction_reindex from Translation.AssemblyGammaNativeResiduals
+open private gramArgs from Translation.AssemblyPotentialNativeMomentKernel
 noncomputable section
-
-/-- Restrict the residual read by the potential certificate to the exact
-finite column coordinates. The resulting matrix has real entries. -/
-def restrictedGram (rows width : ℕ) (range : TensorMap [P] [CMat rows width])
-    (residual : TensorMap [P] [CMat rows rows]) : TensorMap [P] [CMat width width] :=
-  (range.pairMaps residual).pipeMaps (keptRestriction rows width)
-
-private def gramArgs (data : TensorMap [P] [CMat width width]) :
-    TensorMap [P,R0,CVec width] [CMat width width,R0,CVec width] :=
-  let parent : TensorMap [P,R0,CVec width] [P] := .ret (.cons .here .nil)
-  let query : TensorMap [P,R0,CVec width] [R0,CVec width] := .ret (.cons (.next .here) (.cons (.next (.next .here)) .nil))
-  (parent.pipeMaps data).pairMaps query
-
-/-- Apply the existing weak matrix test after the two computed parent
-projections have been restricted to the native row range. -/
-def restrictedGramCertificate (rows width : ℕ) (range : TensorMap [P] [CMat rows width])
-    (residual : TensorMap [P] [CMat rows rows]) : Certificate P [R0,CVec width] :=
-  let args := gramArgs (restrictedGram rows width range residual)
-  let raw := weakForm width
-  ⟨⟨raw.premise.shapes,args.pipeMaps raw.premise.residuals⟩,
-    ⟨raw.conclusion.shapes,args.pipeMaps raw.conclusion.residuals⟩⟩
-
-private theorem restriction_reindex {V : Type} [Fintype V] (e : V ≃ Fin n)
-    (B : Matrix V (Fin r) ℂ) (H : Matrix V V ℂ) :
-    (B.submatrix e.symm id)ᴴ * H.submatrix e.symm e.symm * B.submatrix e.symm id = Bᴴ * H * B := by
-  change Bᴴ.submatrix id e.symm * H.submatrix e.symm e.symm * B.submatrix e.symm id = _
-  rw [submatrix_mul_equiv,submatrix_mul_equiv]
-  rfl
 
 theorem restrictedGram_eval {V : Type} [Fintype V] (e : V ≃ Fin n)
     (B : Matrix V (Fin r) ℂ) (H : Matrix V V ℂ)

@@ -110,6 +110,12 @@ theorem keptRestriction_eval (b : Matrix (Fin n) (Fin r) ℂ) (a : Matrix (Fin n
   rw [l,r,adjointRange_eval]
   simp only [Tuple.append,complexProduct_eval,realEntries_eval]
 
+private theorem restriction_reindex {V : Type} [Fintype V] (e : V ≃ Fin n)
+    (B : Matrix V (Fin r) ℂ) (F : Matrix V V ℂ) :
+    (B.submatrix e.symm id)ᴴ * F.submatrix e.symm e.symm * B.submatrix e.symm id = Bᴴ * F * B := by
+  change (Bᴴ).submatrix id e.symm * F.submatrix e.symm e.symm * B.submatrix e.symm id = _
+  simp only [submatrix_mul_equiv, submatrix_id_id]
+
 variable {D : CellLayerData k C e m} {R : CellCalculusEntry D} {L : Axes D R}
 
 /-- The reference Gram matrix is the exact weight-indexed subtable of the

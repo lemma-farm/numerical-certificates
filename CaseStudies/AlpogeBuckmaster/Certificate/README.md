@@ -1,6 +1,6 @@
 # Numerical obligations
 
-These modules define the finite witness layouts, tensor programs and certificate conditions implemented so far. Several entries compute quantities consumed by a condition. The single certificate for all fifteen raw checks is still under construction.
+These modules define the finite layouts, tensor programs and numerical conditions. The [Appendix B certificate](../Translation/CellReductionAppendixB.lean) assembles the tests on one tensor. The [translation inventory](../Translation/README.md) records which paper conditions follow from a passing tensor.
 
 | Numerical component | DSL definitions |
 | --- | --- |

@@ -1,5 +1,6 @@
 import Translation.AssemblyGammaNativeLowBasisMap
 import Translation.AssemblyRowFunctionalNativeBand
+import Translation.CellReductionCreditDatumAxes
 
 namespace AlpogeBuckmaster.Translation.AssemblyPotential.ProfileProgram
 open NumericalCertificates
@@ -7,18 +8,26 @@ open Breakdown.CertCell Assembly CellCalculus CellCalculusRecord
 open Breakdown.CellCert.CellFormula (CellDatum)
 open AssemblyGamma
 open AssemblyRows (rowComplexAt rowRealMap)
-open CellReductionCredit (constant)
+open CellReductionCredit (constant DatumAxes)
 open TreeCandidate.Program (Values read)
 open CellCalculusRecord.FiniteLayout (basisDegree)
 open private basisProduct from Translation.AssemblyGammaNativeLowBasisMap
+open private skeletonRow from Translation.CellCalculusRecordCore
 noncomputable section
 
 variable {P : TensorTy} {shift : RowShift.Layout n} {k : ℕ}
 
+private def velocityDatum (ax : DatumAxes) (d : ax.Datum) : Option (Fin 3 × ℕ × ℕ) :=
+  match d with
+  | .inr (.inl q) => some (q.2.1, q.2.2.1.val, q.2.2.2.val)
+  | _ => none
+
 private def nativeVelocitySlot (l : FiniteLayout P shift k) (K : Fin n) (v : Fin (l.rowCount K)) :
     Option (Label × Fin 3 × ℕ × ℕ) :=
   match (l.cellRow K).symm v with
-  | .inl (.inl ⟨tag, .inr (.inl q)⟩) => some (tag.val, q.2.1, q.2.2.1.val, q.2.2.2.val)
+  | .inl (.inl ⟨tag, d⟩) =>
+    (velocityDatum (DatumAxes.ofLayout (CellCalculusLayout.layout shift (skeletonRow shift) K tag.val))
+      d).map (fun q => (tag.val, q))
   | _ => none
 
 abbrev Basis (P : TensorTy) (d : ℕ) := Values P (EnergyLeaf.BasisCoefficients d)

@@ -15,6 +15,17 @@ private def oneEntry (f : Column P d) (o : Coord [d+1,d+1]) : Values P (CVec 1) 
 def columnEqualityTest (f g : Column P d) (a b : Fin (d+1)) : Certificate P [R0] :=
   coefficientEqualityCertificate (oneEntry f (pairCoord a b)) (oneEntry g (pairCoord a b)) 0
 
+theorem columnEquality_of_pass (f g : Column P d) (w : Tensor P)
+    (pass : ∀ a b, let c := columnEqualityTest f g a b
+      IncludedAt w c.premise c.conclusion) :
+    columnPoly f w = columnPoly g w := by
+  unfold columnPoly
+  congr 1
+  funext a b
+  have h := coefficientEquality_of_pass (oneEntry f (pairCoord a b)) (oneEntry g (pairCoord a b))
+    w 0 (pass a b)
+  simpa only [oneEntry, NativeTensor.tabulate_eval, NativeTensor.entry_eval, tableCoeff] using h
+
 private def keptTerms (M G : Type) [Fintype M] [Fintype G] : List (NativeKeptTerm M G) :=
   let labels := (Finset.univ : Finset M).toList
   let pairs := labels.flatMap fun a => labels.flatMap fun b =>
