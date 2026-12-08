@@ -8,6 +8,8 @@ rev = "v4.36.0"
 
 [[lean_lib]]
 name = "PaperDefinitions"
+# Elaborate the large upstream definitions with a lower peak memory cost.
+moreLeanArgs = ["-DElab.async=false"]
 
 [[lean_lib]]
 name = "Claims"
