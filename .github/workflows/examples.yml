@@ -1,15 +1,19 @@
-name: Check extracted numerical certificate
+name: Check numerical certificate examples
 on:
   push:
-    branches: [verify/jet-coefficients]
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        example: [AlpogeBuckmaster, Coiculescu]
     defaults:
       run:
-        working-directory: CaseStudies/AlpogeBuckmaster
+        working-directory: Examples/${{ matrix.example }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,4 +23,4 @@ jobs:
       - run: |
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - run: lake exe cache get
-      - run: lake build
+      - run: lake build +Certificate

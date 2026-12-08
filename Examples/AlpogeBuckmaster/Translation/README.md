@@ -2,7 +2,7 @@
 
 [Certificate/](../Certificate/) contains the DSL programs and numerical obligations. This folder connects those programs to the authors’ Lean definitions. [Auxiliary/](../Auxiliary/) contains the supporting proofs.
 
-The [pinned joint theorem](../scripts/UpstreamAppendixBCheck.lean) proves `reportedExistence_of_valid`. For any of the stated finite layouts, existence of a passing tensor implies the authors’ existence statement at azimuthal order 19. The [finite program](CellReductionAppendixB.lean) checks one tensor. The theorem `appendixB_of_witness` decodes its seven dependent records and proves all fifteen [conditions](../Claims.lean) on that tuple. Both theorems use only `propext`, `Classical.choice` and `Quot.sound`.
+The [pinned joint theorem](../scripts/UpstreamAppendixBCheck.lean) proves `reportedExistence_of_valid`. For any of the stated finite layouts, existence of a passing tensor implies the authors’ existence statement at azimuthal order 19. The [finite program](../Certificate.lean) checks one tensor. The theorem `appendixB_of_witness` decodes its seven dependent records and proves all fifteen [conditions](../Claims.lean) on that tuple. Both theorems use only `propext`, `Classical.choice` and `Quot.sound`.
 
 The [reduction](ReductionAdjoint.lean), [enclosure](EnclosureInstanceIntegration.lean) and [offset](InstanceDataReductionNativeOffsetSound.lean) proofs establish eleven conditions. The [cell proof](../scripts/UpstreamNativeCellCheck.lean) handles the signed tree, credit patches, local calculus, continuum bounds and global pair budget. The [joint cell and scalar proof](../scripts/UpstreamNativeCellScalarsCheck.lean) also checks all 41 clauses of `certificate`. The [adjoint proof](../scripts/UpstreamNativeAdjointCheck.lean) bounds the defect for every active row. The [entry proof](CellReductionEntryChecked.lean) supplies all twenty conditions on the installed layer.
 
@@ -49,10 +49,10 @@ A strict comparison uses a positive residual. A weak comparison with residual r 
 
 ## Reproduce the checks
 
-Run these commands from the case-study directory with the toolchain in `lean-toolchain`.
+Run these commands from the example directory with the toolchain in `lean-toolchain`.
 
 ```sh
-lake build
+lake build Claims Certificate CertificateBlocks Auxiliary Translation
 python3 scripts/check_upstream_appendix_b.py
 ```
 

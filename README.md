@@ -8,4 +8,9 @@ Read the [informal specification](SPEC.md) for the scalar vocabulary, finite-sum
 
 Build from this directory with `lake build`. The package uses Lean and mathlib v4.36.0.
 
-The [Alpöge–Buckmaster case study](CaseStudies/AlpogeBuckmaster/README.md) has a separate Lean package for the original claims and their incremental DSL translation.
+## Examples
+
+Each example has a separate Lean package with a `Certificate.lean` entry point.
+
+- [Alpöge–Buckmaster](Examples/AlpogeBuckmaster/README.md) expresses the Appendix B numerical contract.
+- [Coiculescu](Examples/Coiculescu/README.md) expresses the numerical contract for the Euler example.

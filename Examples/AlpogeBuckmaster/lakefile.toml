@@ -1,5 +1,5 @@
 name = "alpoge-buckmaster-claims"
-defaultTargets = ["Claims", "Certificate", "Auxiliary", "Translation"]
+defaultTargets = ["Certificate"]
 
 [[require]]
 name = "mathlib"
@@ -18,6 +18,10 @@ srcDir = "../.."
 
 [[lean_lib]]
 name = "Certificate"
+
+[[lean_lib]]
+name = "CertificateBlocks"
+roots = ["Certificate"]
 globs = ["Certificate.+"]
 
 [[lean_lib]]
