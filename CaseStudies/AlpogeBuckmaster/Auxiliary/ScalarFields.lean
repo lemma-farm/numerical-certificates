@@ -71,18 +71,15 @@ theorem nonnegative_of_scalar_witness (w : scalarCertificate.witness) (f : Scala
   simpa [hv,Coord] using h
 
 /-- Both one-sided residuals hold at every positive slack on the same scalar. -/
-theorem fixed_of_scalar_witness (w : scalarCertificate.witness) (f : ScalarField) (num den : ℕ)
-    (hf : (f,num,den) ∈ fixedFields) : scalarValue w.val f = (num : ℝ) / den := by
+theorem fixed_of_checks_witness {ms : List (TensorMap [ScalarWitness, R0] [R0])}
+    (w : (scalarChecksCertificate ms).witness) (f : ScalarField) (num den : ℕ)
+    (hm : ∀ lower, fixedField f num den lower ∈ ms) :
+    scalarValue w.val f = (num : ℝ) / den := by
   have nonneg (lower : Bool) :
       0 ≤ (if lower then scalarValue w.val f - (num : ℝ)/den else (num : ℝ)/den - scalarValue w.val f) := by
     apply (nonnegative_iff_positive_slack _).2
     intro ε he
-    have hm : fixedField f num den lower ∈ scalarChecks := by
-      apply List.mem_append_right
-      apply List.mem_flatMap.mpr
-      refine ⟨(f,num,den),hf,?_⟩
-      cases lower <;> simp
-    have h := scalar_check w _ hm ε he
+    have h := scalar_check w _ (hm lower) ε he
     let v := (readField .here f).eval (.cons w.val (test ε))
     have hv (u) : v u = scalarValue w.val f := readField_eval _ _ _ u
     cases lower
@@ -91,6 +88,15 @@ theorem fixed_of_scalar_witness (w : scalarCertificate.witness) (f : ScalarField
     · change 0 < ∑ u : Coord [], ∑ _ : Coord [], (v u - ((num : ℤ) : ℝ)/((den : ℤ) : ℝ) + ε) at h
       simpa [hv,Coord] using h
   exact le_antisymm (sub_nonneg.mp (nonneg false)) (sub_nonneg.mp (nonneg true))
+
+theorem fixed_of_scalar_witness (w : scalarCertificate.witness) (f : ScalarField) (num den : ℕ)
+    (hf : (f,num,den) ∈ fixedFields) : scalarValue w.val f = (num : ℝ) / den := by
+  apply fixed_of_checks_witness w f num den
+  intro lower
+  apply List.mem_append_right
+  apply List.mem_flatMap.mpr
+  refine ⟨(f,num,den),hf,?_⟩
+  cases lower <;> simp
 
 end
 end AlpogeBuckmaster.Translation

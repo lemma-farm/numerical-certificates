@@ -1,4 +1,5 @@
 import Certificate.CellMesh
+import Mathlib.Algebra.BigOperators.Fin
 
 namespace AlpogeBuckmaster.Translation.RowFamily
 open NumericalCertificates RealNode ComplexNode
@@ -19,6 +20,34 @@ structure Layout (n : ℕ) where
   azimuthOrder : ℕ
   blocks : List (Block n)
 
+abbrev BlockId (s : Layout n) := Fin s.blocks.length
+
+def block (s : Layout n) (i : BlockId s) := s.blocks.get i
+
+def Block.parts (b : Block n) : ℕ := if b.label = 0 then 1 else 2
+
+/-- A zero harmonic has just its real row. All other tests have a real
+and imaginary row in that order. -/
+abbrev RowIndex (s : Layout n) :=
+  (i : BlockId s) × (Fin (block s i).tests × Fin (block s i).parts)
+
+def rowStart (s : Layout n) (b : BlockId s) : ℕ :=
+  ∑ i : Fin b.val, (block s (Fin.castLE b.isLt.le i)).tests *
+    (block s (Fin.castLE b.isLt.le i)).parts
+
+/-- The row tables use block, test and real/imaginary part in that order. -/
+def row (s : Layout n) : Fin (Fintype.card (RowIndex s)) ≃ RowIndex s :=
+  (finCongr (by simp [RowIndex, Fintype.card_sigma, Fintype.card_prod])).trans
+    (finSigmaFinEquiv.symm.trans (Equiv.sigmaCongrRight fun _ => finProdFinEquiv.symm))
+
+theorem row_symm_val (s : Layout n) (a : RowIndex s) :
+    ((row s).symm a).val = rowStart s a.1 + (block s a.1).parts * a.2.1.val + a.2.2.val := by
+  change (finSigmaFinEquiv (n := fun i : BlockId s => (block s i).tests * (block s i).parts)
+    ⟨a.1, finProdFinEquiv a.2⟩).val = _
+  rw [finSigmaFinEquiv_apply]
+  change rowStart s a.1 + (a.2.2.val + (block s a.1).parts * a.2.1.val) = _
+  ac_rfl
+
 def Block.represents (b : Block n) (i : Fin n) (k : CellMesh.Key) : Prop :=
   b.cell = i ∧ (b.label = k ∨ -b.label = k)
 
@@ -36,6 +65,9 @@ instance (s : Layout n) : Decidable s.valid := by unfold Layout.valid; infer_ins
 one complex coefficient table per block. -/
 abbrev Data (s : Layout n) := CVec (4*n+1+(s.blocks.map Block.width).sum)
 abbrev Tests (s : Layout n) := [R0,R0,R0,CVec ((s.blocks.map Block.tests).sum)]
+
+def blockOffset (s : Layout n) (i : BlockId s) : ℕ :=
+  (4*n+1) + ((s.blocks.take i.val).map Block.width).sum
 
 def takePrefix (v : Slot Γ (CVec m)) : Step Γ (CVec k) := ∑ᵀ (i) over [v[i]] => v
 

@@ -77,8 +77,8 @@ The approximate period and orders of magnitude have no certified tolerance in th
 
 ## Build
 
-From this folder, run `lake exe cache get` and `lake build`. Both packages use Lean and mathlib v4.36.0. The upstream extraction is from the authors’ Lean v4.33.1 release. The raw target `lake build Claims` uses only the local definitions and mathlib. The full case-study build also compiles the repository’s DSL and interpreter with the case-study toolchain for the translation proofs.
+From this folder, run `lake exe cache get` and `lake build`. Both packages use Lean and mathlib v4.36.0. The upstream extraction is from the authors’ Lean v4.33.1 release. The raw target `lake build Claims` uses only the local definitions and mathlib. The full case-study build also compiles the repository’s DSL and interpreter with the case-study toolchain for the translation proofs. Run `python3 scripts/check_upstream_appendix_b.py` from this folder to compare all 19 extracted modules with the pinned definitions and check the joint Appendix B implication with the upstream analytic proofs. This command fetches the upstream source and reuses the case study’s mathlib build.
 
 ## DSL translation
 
-The [certificate folder](Certificate/) contains the numerical obligations expressed in the DSL. The [auxiliary lemmas](Auxiliary/) support these programs. The [translation inventory](Translation/README.md) links each implemented block to the relevant numerical conditions and records the remaining connections to the common candidate.
+The [certificate folder](Certificate/) contains the numerical obligations expressed in the DSL. The [auxiliary lemmas](Auxiliary/) support these programs. The [joint theorem](scripts/UpstreamAppendixBCheck.lean) proves that existence of a passing tensor implies `ReportedExistence` at azimuthal order 19. The [translation inventory](Translation/README.md) maps the finite checks to all fifteen paper conditions on its decoded tuple.
