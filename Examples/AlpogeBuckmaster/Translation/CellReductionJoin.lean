@@ -10,7 +10,6 @@ open private countBad addCounts badCount dispatch firstSlot lastSlot realTensors
   from Certificate.CellReductionJoin
 open private inputRefs liftRefs from NumericalCertificates.DSL
 open private sumPositions lookup from NumericalCertificates.Real
-open private TensorMap.selected_rename from NumericalCertificates.Auxiliary
 open TensorMap (pipeMaps_eval pairMaps_eval)
 noncomputable section
 
