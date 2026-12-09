@@ -143,9 +143,12 @@ private def implicationResidual : TensorMap [R0, R0] [R0] :=
 private theorem implicationResidual_eval (u v : Tensor R0) :
     ((implicationResidual.eval (.cons u (.cons v .nil))).get .here coord0) =
       u coord0 + (if 0 < v coord0 then 0 else 1) := by
-  unfold implicationResidual
-  change (∑ i : Coord [], ∑ j : Coord [], (u i + (bad _).eval _)) = _
-  simp only [bad_eval]
+  have h : implicationResidual =
+      .bind (.sum (out := R0) (.cons .here (.cons (.next .here) .nil))
+        (.add (.var (.entry .here)) (bad (.var (.entry (.next .here))))))
+        (.ret (.cons .here .nil)) := rfl
+  rw [h]
+  simp only [TensorMap.eval, Step.eval, Expr.eval, bad_eval]
   change (∑ i : Coord [], ∑ j : Coord [], (u i + (if 0 < v j then 0 else 1))) = _
   simp only [Fintype.sum_unique]
 
