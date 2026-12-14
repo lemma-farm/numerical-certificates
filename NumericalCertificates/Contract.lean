@@ -1,3 +1,7 @@
+module
+
+@[expose] public section
+
 namespace NumericalCertificates
 
 inductive Kind | int | real | complex
