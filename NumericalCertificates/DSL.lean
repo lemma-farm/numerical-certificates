@@ -1,6 +1,10 @@
-import Lean
-import Mathlib.Algebra.Order.Group.Unbundled.Abs
-import NumericalCertificates.Contract
+module
+
+public meta import Lean
+public import Mathlib.Algebra.Order.Group.Unbundled.Abs
+public import NumericalCertificates.Contract
+
+@[expose] public section
 
 namespace NumericalCertificates
 
@@ -37,8 +41,11 @@ def Expr.magnitude {V : Kind → Type} : {k : Kind} → Expr V k → Expr V .rea
 absolute values still elaborate to Mathlib's `abs` in proofs. -/
 scoped syntax:max (name := scalarBars) (priority := high) atomic("|" noWs) term noWs "|" : term
 
+section
+set_option backward.privateInPublic true
+
 open Lean Meta Elab Term in
-@[term_elab scalarBars] private def elabScalarBars : TermElab := fun stx expected => do
+@[term_elab scalarBars] private meta def elabScalarBars : TermElab := fun stx expected => do
   let x : TSyntax `term := ⟨stx[1]⟩
   if let some ty := expected then
     let ty ← whnfR ty
@@ -52,7 +59,7 @@ open Lean Meta Elab Term in
   mkAppM (if ty.isAppOf ``NumericalCertificates.Expr then ``Expr.magnitude else ``abs) #[arg]
 
 open Lean in
-private def slotAt (n : Nat) : MacroM (TSyntax `term) := do
+private meta def slotAt (n : Nat) : MacroM (TSyntax `term) := do
   match n with
   | 0 => `(Slot.here)
   | n + 1 => `(Slot.next $(← slotAt n))
@@ -145,12 +152,16 @@ macro "∑ᵀ" &"over" "[" bs:tensorSource,* "]" "=>" body:term : term =>
 private def withBound (s : Step Γ t) (f : Slot (t :: Γ) t → TensorMap (t :: Γ) ts) :
     TensorMap Γ ts := .bind s (f .here)
 
+namespace Helpers
+export NumericalCertificates (withInputs inputRefs liftRefs withBound withVars restrictIndex scalarSlot)
+end Helpers
+
 declare_syntax_cat tensorBlock (behavior := both)
 syntax &"yieldTensors" "[" ident,* "]" : tensorBlock
 syntax &"letTensor" ident ":" term ":=" term ";" tensorBlock : tensorBlock
 
 open Lean in
-private partial def expandBlock (names : Array (TSyntax `ident)) (b : TSyntax `tensorBlock) :
+private meta partial def expandBlock (names : Array (TSyntax `ident)) (b : TSyntax `tensorBlock) :
     MacroM (TSyntax `term) := do
   match b with
   | `(tensorBlock| yieldTensors [$rs:ident,*]) =>
@@ -180,6 +191,8 @@ syntax "tensorMap" "[" (ident " : " term),* "]" " → " "[" term,* "]" " => " te
 macro_rules
   | `(tensorMap [$[$names:ident : $types:term],*] → [$outputs:term,*] => $body:tensorBlock) =>
     `((tensorMap [$names,*] => $body : TensorMap [$types,*] [$outputs,*]))
+
+end
 
 def Tuple.append {F : α → Type} : Tuple F left → Tuple F right → Tuple F (left ++ right)
   | .nil, ys => ys

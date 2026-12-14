@@ -1,7 +1,11 @@
-import NumericalCertificates.Contract
-import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
-import Mathlib.Analysis.SpecialFunctions.Log.Basic
-import Mathlib.Data.Fintype.Pi
+module
+
+public import NumericalCertificates.Contract
+public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
+public import Mathlib.Analysis.SpecialFunctions.Log.Basic
+public import Mathlib.Data.Fintype.Pi
+
+@[expose] public section
 
 namespace NumericalCertificates
 noncomputable section
@@ -10,6 +14,9 @@ noncomputable section
   | .int => ℤ
   | .real => ℝ
   | .complex => ℂ
+
+section
+set_option backward.privateInPublic true
 
 private instance (k : Kind) : AddCommMonoid (Scalar k) := by cases k <;> infer_instance
 private instance (k : Kind) : Sub (Scalar k) := by cases k <;> infer_instance
@@ -63,11 +70,17 @@ private def lookup (o : Coord s) (positions : Tuple Position ts)
   | .inputAxis i a => (((positions.get i) a).val : ℤ)
   | .entry i => (inputs.get i) (positions.get i)
 
+namespace Helpers
+export NumericalCertificates (sumPositions lookup)
+end Helpers
+
 def Step.eval (env : Tuple Tensor Γ) : Step Γ t → Tensor t
   | .range _ => fun o => ((o ⟨0, by exact Nat.zero_lt_succ 0⟩).val : ℤ)
   | .sum sources body => fun o =>
     let inputs := selectTensors env sources
     sumPositions _ fun positions => body.eval (lookup o positions inputs)
+
+end
 
 def TensorMap.eval : TensorMap Γ ts → Tuple Tensor Γ → Tuple Tensor ts
   | .ret refs, env => selectTensors env refs

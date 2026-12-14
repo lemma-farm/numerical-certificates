@@ -1,12 +1,16 @@
-import Mathlib.Algebra.MvPolynomial.PDeriv
-import Mathlib.Algebra.MvPolynomial.Eval
-import Mathlib.Algebra.Polynomial.Taylor
-import Mathlib.Algebra.Polynomial.AlgebraMap
-import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
-import Mathlib.Analysis.Calculus.FDeriv.Basic
-import NumericalCertificates.DSL
-import NumericalCertificates.Real
-import NumericalCertificates.Auxiliary.Compose
+module
+
+public import Mathlib.Algebra.MvPolynomial.PDeriv
+public import Mathlib.Algebra.MvPolynomial.Eval
+public import Mathlib.Algebra.Polynomial.Taylor
+public import Mathlib.Algebra.Polynomial.AlgebraMap
+public import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
+public import Mathlib.Analysis.Calculus.FDeriv.Basic
+public import NumericalCertificates.DSL
+public import NumericalCertificates.Real
+public import NumericalCertificates.Auxiliary.Compose
+
+@[expose] public section
 
 namespace NumericalCertificates
 open Expr
@@ -28,7 +32,7 @@ open Expr
 theorem Expr.eval_sumRange (env : ∀ {k}, V k → Scalar k) (n : ℕ) (f : ℕ → Expr V .real) :
     (Expr.sumRange n f).eval env = ∑ j ∈ Finset.range n, (f j).eval env := by
   induction n with
-  | zero => rfl
+  | zero => change ((0 : ℤ) : ℝ) = _; simp
   | succ n ih =>
     simp only [Expr.sumRange, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
     change (Expr.sumRange n f).eval env + (f n).eval env = _

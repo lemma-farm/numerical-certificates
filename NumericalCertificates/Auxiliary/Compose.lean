@@ -1,13 +1,17 @@
-import NumericalCertificates.DSL
-import NumericalCertificates.Real
+module
+
+public import NumericalCertificates.DSL
+public import NumericalCertificates.Real
 
 /-! Denotation of composition for NumericalCertificates tensor programs. -/
+
+@[expose] public section
 
 namespace NumericalCertificates
 
 namespace TensorMap
 
-private abbrev Agrees (r : Ren Γ Δ) (a : Tuple Tensor Γ) (b : Tuple Tensor Δ) :=
+abbrev Agrees (r : Ren Γ Δ) (a : Tuple Tensor Γ) (b : Tuple Tensor Δ) :=
   ∀ {t} (i : Slot Γ t), b.get (r i) = a.get i
 
 theorem selected_rename (r : Ren Γ Δ) (a : Tuple Tensor Γ) (b : Tuple Tensor Δ)
@@ -83,7 +87,7 @@ theorem pairMaps_eval (f : TensorMap Γ Δ) (g : TensorMap Γ Θ) (env : Tuple T
 
 end TensorMap
 
-private abbrev sig (ss : List Shape) := ss.map fun s => (⟨.real, s⟩ : TensorTy)
+abbrev sig (ss : List Shape) := ss.map fun s => (⟨.real, s⟩ : TensorTy)
 
 theorem allPositive_append (s t : List Shape) (x : Tuple Tensor (sig s)) (y : Tuple Tensor (sig t)) :
     allPositive (s++t) (cast (by simp [sig]) (x.append y)) ↔ allPositive s x ∧ allPositive t y := by
