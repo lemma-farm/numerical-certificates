@@ -79,8 +79,8 @@ private def withVars {o : TensorTy} {ts : List TensorTy} (src : Tuple (Slot Γ) 
 private def scalarSlot {Γ : List TensorTy} (s : Slot Γ ⟨k, []⟩) := s
 
 declare_syntax_cat tensorSource
-syntax ident ("as" ident)? : tensorSource
-syntax ident "[" ident,* "]" ("as" ident)? : tensorSource
+syntax ident (&"as" ident)? : tensorSource
+syntax ident "[" ident,* "]" (&"as" ident)? : tensorSource
 
 /-- Embed an integer expression in a specified scalar sort, emitting explicit casts. -/
 def Expr.fromInteger {V : Kind → Type} (x : Expr V .int) : (k : Kind) → Expr V k
@@ -100,7 +100,7 @@ private def restrictIndex (body : Expr V k) (i j : Expr V .int) : Expr V k :=
   body * δ[i, j]
 
 open Lean in
-macro "∑ᵀ" "(" os:ident,* ")" "over" "[" bs:tensorSource,* "]" "=>" body:term : term => do
+macro "∑ᵀ" "(" os:ident,* ")" &"over" "[" bs:tensorSource,* "]" "=>" body:term : term => do
   let mut coords : Array (TSyntax `ident × TSyntax `term) := #[]
   let mut entries : Array (TSyntax `ident × TSyntax `term) := #[]
   let mut sources : Array (TSyntax `ident × Bool × TSyntax `term) := #[]
@@ -139,15 +139,15 @@ macro "∑ᵀ" "(" os:ident,* ")" "over" "[" bs:tensorSource,* "]" "=>" body:ter
   for (n,x) in bindings.reverse do e ← `(let $n := $x; $e)
   `(withVars $refs (fun outVar axisVar entryVar => $e))
 
-macro "∑ᵀ" "over" "[" bs:tensorSource,* "]" "=>" body:term : term =>
+macro "∑ᵀ" &"over" "[" bs:tensorSource,* "]" "=>" body:term : term =>
   `(∑ᵀ () over [$bs,*] => $body)
 
 private def withBound (s : Step Γ t) (f : Slot (t :: Γ) t → TensorMap (t :: Γ) ts) :
     TensorMap Γ ts := .bind s (f .here)
 
-declare_syntax_cat tensorBlock
-syntax "yieldTensors" "[" ident,* "]" : tensorBlock
-syntax "letTensor" ident ":" term ":=" term ";" tensorBlock : tensorBlock
+declare_syntax_cat tensorBlock (behavior := both)
+syntax &"yieldTensors" "[" ident,* "]" : tensorBlock
+syntax &"letTensor" ident ":" term ":=" term ";" tensorBlock : tensorBlock
 
 open Lean in
 private partial def expandBlock (names : Array (TSyntax `ident)) (b : TSyntax `tensorBlock) :
